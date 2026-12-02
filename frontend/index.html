@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HSG Python — Cổng Ôn Luyện & Học Tập Tin Học Toàn Diện</title>
+    <meta name="description" content="Nền tảng dạy và luyện thi Học Sinh Giỏi & Tin học THPT từ con số 0. Lộ trình toàn diện, chấm bài tự động, AI Mentor nhận xét.">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- CodeMirror 5 -->
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/python/python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/xml/xml.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/css/css.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/sql/sql.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/closebrackets.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/closetag.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/matchbrackets.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/selection/active-line.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/dracula.min.css">
+
+    <!-- Marked.js for Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+
+    <!-- KaTeX for Math -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <link rel="stylesheet" href="/static/styles.css?v=61">
+    <link rel="stylesheet" href="/static/polish.css?v=61">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('auth_token') && localStorage.getItem('hsg_cached_user_v1')) {
+                    document.documentElement.classList.add('auth-preloaded');
+                }
+            } catch (e) {}
+        })();
+    </script>
+</head>
+<body>
+    <!-- ===== HEADER ===== -->
+    <header id="app-header">
+        <div class="header-left">
+            <button type="button" class="logo home-brand-btn" id="site-logo" title="Về trang chủ">
+                <span class="home-brand-label" id="logo-tdat">Trang chủ</span>
+            </button>
+        </div>
+        <div class="header-center">
+            <nav class="header-nav">
+                <button class="nav-btn hidden" data-view="teacher" id="nav-teacher">Bảng điều khiển</button>
+                <button class="nav-btn active" data-view="learn" id="nav-learn">Học tập</button>
+                <button class="nav-btn" data-view="roadmap" id="nav-roadmap">Tiến trình</button>
+            </nav>
+        </div>
+        <div class="header-right">
+            <button class="nav-btn header-classroom-btn" id="btn-classroom">Lớp học</button>
+            <button class="nav-btn header-admin-btn" id="btn-admin-dashboard">Quản trị</button>
+            <div id="auth-buttons">
+                <button class="nav-btn" id="btn-show-login">Đăng nhập</button>
+            </div>
+            <div id="user-profile-btn" class="header-user-pill" title="Xem hồ sơ cá nhân">
+                <span id="display-user-avatar" class="header-user-avatar">HS</span>
+                <span id="display-user-name" class="header-user-name"></span>
+                <span class="header-user-caret">▾</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===== MAIN LAYOUT ===== -->
+    <main id="app-main" class="welcome-active">
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h2>Lộ trình học</h2>
+            </div>
+            <div class="sidebar-content" id="sidebar-stages">
+                <!-- Populated by JS -->
+            </div>
+        </aside>
+
+        <!-- LEFT PANEL: Theory / Problem -->
+        <section class="panel-left" id="panel-left">
+            <div class="panel-tabs hidden" id="panel-tabs">
+                <button class="tab-btn active" data-tab="theory" id="tab-theory">Lý thuyết</button>
+                <button class="tab-btn" data-tab="theory-qa" id="tab-theory-qa">Thầy giáo AI</button>
+                <button class="tab-btn" data-tab="problem" id="tab-problem">Đề bài</button>
+                <button class="tab-btn" data-tab="ai-feedback" id="tab-ai">AI Mentor</button>
+            </div>
+            <div class="panel-content" id="left-content">
+                <!-- Welcome screen -->
+                <div class="welcome-screen" id="welcome-screen">
+                    <div class="welcome-hero-badge">
+                        <span class="hero-badge-dot"></span>
+                        <span>Cổng Luyện Thi Tin Học • Chuẩn GDPT 2018</span>
+                    </div>
+
+                    <h1 class="welcome-title">Chinh Phục <span class="gradient-text">Môn Tin Học</span></h1>
+                    <p class="welcome-lead">
+                        Hệ thống ôn tập <strong>Học sinh Giỏi (HSG) Python</strong> và <strong>Tốt nghiệp THPT Quốc gia</strong> với bài giảng cô đọng, trình soạn code chấm bài tự động và hỏi đáp lý thuyết trực tiếp.
+                    </p>
+
+                    <!-- HAI PHÂN HỆ ĐÀO TẠO CHÍNH -->
+                    <div class="welcome-tracks-grid">
+                        <!-- Track 1: Ôn HSG -->
+                        <div class="track-card track-hsg">
+                            <div class="track-header">
+                                <span class="track-tag tag-hsg">Chuyên Đề Thuật Toán</span>
+                            </div>
+                            <h3 class="track-title">Luyện Thi Học Sinh Giỏi (HSG)</h3>
+                            <p class="track-desc">
+                                Lộ trình 8 chặng từ cơ bản đến nâng cao: Cấu trúc dữ liệu, Hai con trỏ, Prefix Sum, Quy hoạch động, Đệ quy và hàm Python Built-in tối ưu thời gian làm bài.
+                            </p>
+                            <div class="track-meta">
+                                <span class="track-chip">8 Chặng lý thuyết</span>
+                                <span class="track-chip">24 Bài tập có test</span>
+                                <span class="track-chip">Chấm 10 test tự động</span>
+                            </div>
+                            <button type="button" class="track-action-btn btn-hsg" id="start-learning">
+                                Vào Ôn Thi HSG →
+                            </button>
+                        </div>
+
+                        <!-- Track 2: Ôn TN THPT Quốc gia -->
+                        <div class="track-card track-thpt">
+                            <div class="track-header">
+                                <span class="track-tag tag-thpt">Trọng Tâm THPT Quốc gia</span>
+                            </div>
+                            <h3 class="track-title">Ôn Thi Tốt Nghiệp THPT Quốc Gia</h3>
+                            <p class="track-desc">
+                                5 chuyên đề trọng tâm bám sát ma trận đề thi: Mạng máy tính, Trí tuệ nhân tạo (AI), CSDL & SQL thực chiến, Lập trình Web HTML/CSS và An toàn bảo mật.
+                            </p>
+                            <div class="track-meta">
+                                <span class="track-chip">5 Chuyên đề trọng tâm</span>
+                                <span class="track-chip">Thực hành SQL & HTML</span>
+                                <span class="track-chip">Bẫy trắc nghiệm hay gặp</span>
+                            </div>
+                            <button type="button" class="track-action-btn btn-thpt" id="start-thpt">
+                                Vào Ôn Thi THPT →
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- THƯỚC ĐO CHỈ SỐ -->
+                    <div class="welcome-stats-strip">
+                        <div class="stat-pill">
+                            <span class="stat-num">8</span>
+                            <span class="stat-label">Chặng Thuật Toán HSG</span>
+                        </div>
+                        <div class="stat-divider"></div>
+                        <div class="stat-pill">
+                            <span class="stat-num">5</span>
+                            <span class="stat-label">Chuyên Đề Trọng Tâm THPT</span>
+                        </div>
+                        <div class="stat-divider"></div>
+                        <div class="stat-pill">
+                            <span class="stat-num">10</span>
+                            <span class="stat-label">Test / Bài Tập</span>
+                        </div>
+                        <div class="stat-divider"></div>
+                        <div class="stat-pill">
+                            <span class="stat-num">100%</span>
+                            <span class="stat-label">Chấm Code Tự Động</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- Theory content -->
+                <div class="content-section hidden" id="theory-content"></div>
+
+                <!-- Theory Q&A with AI Teacher -->
+                <div class="content-section hidden" id="theory-qa-content">
+                    <div class="theory-qa-wrapper">
+                        <!-- Banner Header -->
+                        <div class="qa-header-banner">
+                            <div class="qa-banner-left">
+                                <div class="qa-teacher-avatar qa-teacher-badge">GV</div>
+                                <div>
+                                    <div class="qa-badge">Hỏi đáp lý thuyết</div>
+                                    <h3 class="qa-title" id="qa-lesson-title">Hỏi Đáp Cùng Thầy Giáo AI</h3>
+                                    <p class="qa-subtitle" id="qa-lesson-subtitle">Giải đáp thắc mắc lý thuyết, giải thích ví dụ và các lỗi hay gặp khi thi HSG & THPT.</p>
+                                </div>
+                            </div>
+                            <button type="button" class="qa-btn-reset" id="qa-btn-reset" title="Bắt đầu lại cuộc trò chuyện mới">
+                                Đặt lại
+                            </button>
+                        </div>
+
+                        <!-- Chat Messages List -->
+                        <div class="qa-chat-scroll" id="qa-chat-scroll">
+                            <div class="qa-messages-list" id="qa-messages-list">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Quick suggestion chips -->
+                        <div class="qa-suggestions-wrap">
+                            <div class="qa-chips-scroll" id="qa-chips-row">
+                                <button type="button" class="qa-chip" onclick="handleQAChipClick('Giải thích kỹ hơn các khái niệm trọng tâm trong bài này giúp em')">Giải thích trọng tâm</button>
+                                <button type="button" class="qa-chip" onclick="handleQAChipClick('Cho em 1 ví dụ code thực tế minh họa cho bài học này')">Ví dụ minh họa</button>
+                                <button type="button" class="qa-chip" onclick="handleQAChipClick('Trong bài này có bẫy hoặc lỗi sai nào hay gặp khi thi không thầy?')">Bẫy & Lỗi hay gặp</button>
+                                <button type="button" class="qa-chip" onclick="handleQAChipClick('Thầy đố em 1 câu hỏi nhỏ để kiểm tra xem em hiểu bài chưa')">Kiểm tra nhanh</button>
+                            </div>
+                        </div>
+
+                        <!-- Input Controls -->
+                        <div class="qa-input-bar">
+                            <textarea id="qa-user-input" class="qa-textarea" placeholder="Em chưa hiểu chỗ nào trong bài lý thuyết? Nhập câu hỏi ở đây..." rows="1"></textarea>
+                            <button type="button" id="qa-btn-send" class="qa-send-button" title="Gửi câu hỏi (Enter)">
+                                <span>Gửi</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Problem content -->
+                <div class="content-section hidden" id="problem-content"></div>
+                <!-- AI Feedback -->
+                <div class="content-section hidden" id="ai-content">
+                    <div class="ai-placeholder">
+                        <p>Nhận xét từ AI Mentor sẽ hiển thị ở đây sau khi em nộp bài.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DRAG RESIZE HANDLE -->
+        <div class="panel-resize-handle" id="panel-resize-handle" title="Kéo để thay đổi kích thước">
+            <div class="resize-dots">⋮⋮⋮</div>
+        </div>
+
+        <!-- RIGHT PANEL: Editor + Results -->
+        <section class="panel-right" id="panel-right">
+            <div class="editor-header">
+                <div class="editor-title" id="editor-title-container">
+                    <span id="editor-title-text">Code Editor</span>
+                    <span class="lang-badge" id="editor-lang-badge">Python</span>
+                </div>
+                <div class="editor-actions">
+                    <button class="action-btn run-btn" id="run-code" title="Chạy thử (Ctrl+Enter)">
+                        Chạy thử
+                    </button>
+                    <button class="action-btn debug-btn" id="debug-code" title="Gỡ lỗi (Debug) từng dòng code">
+                        Debug
+                    </button>
+                    <button class="action-btn submit-btn" id="submit-code" title="Nộp bài chấm 10 test">
+                        Nộp bài
+                    </button>
+                    <button class="action-btn collapse-btn" id="toggle-editor-panel" title="Ẩn hoặc mở khung viết code">
+                        Ẩn Code
+                    </button>
+                </div>
+            </div>
+
+            <div class="editor-container" id="editor-container">
+                <textarea id="code-editor"># Viết code Python ở đây
+</textarea>
+            </div>
+
+            <!-- Input area for Run -->
+            <div class="input-section" id="input-section">
+                <div class="input-header">
+                    <span>Input (cho chạy thử)</span>
+                    <button class="toggle-input" id="toggle-input">▼</button>
+                </div>
+                <textarea id="custom-input" class="custom-input" placeholder="Nhập dữ liệu đầu vào..."></textarea>
+            </div>
+
+            <!-- Results area -->
+            <div class="results-section" id="results-section">
+                <div class="results-header">
+                    <span>Kết quả</span>
+                </div>
+                <div class="results-content" id="results-content">
+                    <div class="results-placeholder">
+                        <p>Kết quả chạy / chấm bài sẽ hiển thị ở đây.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- LAB WORKSPACE: 3 MÔI TRƯỜNG THỰC HÀNH MÔ PHỎNG (PYTHON / HTML / SQL) -->
+        <section class="lab-workspace hidden" id="lab-workspace" aria-label="Môi trường thực hành mô phỏng"></section>
+    </main>
+
+    <!-- ===== ROADMAP VIEW (DEFAULT) ===== -->
+    <div class="roadmap-view hidden" id="roadmap-view">
+        <div class="roadmap-container" id="roadmap-container">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <!-- ===== LOADING OVERLAY: TDat 3D XANH DƯƠNG NHẠT ===== -->
+    <div id="loading-overlay" class="tdat-loading-overlay">
+        <div class="tdat-loading-bg"></div>
+        <div class="tdat-loading-grid"></div>
+        <div class="tdat-orb tdat-orb-1"></div>
+        <div class="tdat-orb tdat-orb-2"></div>
+        <div class="tdat-orb tdat-orb-3"></div>
+
+        <div class="tdat-loading-stage">
+            <div class="tdat-loading-kicker">HSG Python</div>
+
+            <div id="tdat-scene-wrap" class="tdat-scene-wrap">
+                <div id="tdat-3d-box" class="tdat-3d-box">
+                    <span id="tdat-shadow-layer" class="tdat-shadow-layer">TDat</span>
+                    <span id="tdat-front" class="tdat-front">TDat</span>
+                    <span class="tdat-stroke-layer">TDat</span>
+                </div>
+            </div>
+
+            <div class="tdat-loading-subtitle">Đang chấm bài của bạn...</div>
+
+            <div id="tdat-dots" class="tdat-dots">
+                <div class="tdat-dot tdat-dot-1"></div>
+                <div class="tdat-dot tdat-dot-2"></div>
+                <div class="tdat-dot tdat-dot-3"></div>
+                <div class="tdat-dot tdat-dot-4"></div>
+                <div class="tdat-dot tdat-dot-5"></div>
+            </div>
+
+            <div class="tdat-progress-wrap">
+                <div class="tdat-progress-track">
+                    <div id="loading-progress-fill" class="tdat-progress-fill"></div>
+                </div>
+                <div class="tdat-progress-meta">
+                    <span id="loading-subtext" class="tdat-progress-subtext">Đang chấm test cases...</span>
+                    <span id="loading-percent" class="tdat-progress-percent">0%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+    @keyframes tdat-dot-pulse {
+        0%,80%,100%{transform:scale(.7);opacity:.4}
+        40%{transform:scale(1.2);opacity:1}
+    }
+    @keyframes progress-shimmer {
+        0%{background-position:200% 0}
+        100%{background-position:-200% 0}
+    }
+
+    /* DEBUGGER MODAL STYLES (Thonny-like) */
+    .debugger-modal {
+        position: fixed; inset: 0; z-index: 10000;
+        background: rgba(0,0,0,0.7);
+        display: none; justify-content: center; align-items: center;
+        backdrop-filter: blur(2px);
+    }
+    .debugger-content {
+        background: #2d2d2d; width: 90vw; height: 85vh;
+        border-radius: 6px; border: 1px solid #1a1a1a;
+        display: flex; flex-direction: column; overflow: hidden;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    /* FAKE WINDOW HEADER */
+    .debugger-header {
+        background: #3c3f41; padding: 6px 12px;
+        border-bottom: 1px solid #1a1a1a;
+        display: flex; justify-content: space-between; align-items: center;
+        user-select: none;
+    }
+    .debugger-title { color: #dfdfdf; font-size: 0.85rem; display: flex; align-items: center; gap: 8px;}
+    .close-debugger { 
+        background: transparent; border: none; color: #dfdfdf; font-size: 1.2rem; 
+        cursor: pointer; transition: 0.2s; padding: 0 8px; border-radius: 4px;
+    }
+    .close-debugger:hover { background: #e81123; color: white;}
+    
+    /* FAKE MENU BAR */
+    .debugger-menubar {
+        background: #3c3f41; padding: 2px 8px;
+        display: flex; gap: 16px; border-bottom: 1px solid #2b2b2b;
+        color: #cccccc; font-size: 0.85rem;
+    }
+    .menu-item { cursor: pointer; padding: 4px 6px; border-radius: 3px; }
+    .menu-item:hover { background: #4b4d4f; }
+    
+    /* TOOLBAR */
+    .debugger-toolbar {
+        background: #3c3f41; padding: 6px 12px;
+        display: flex; gap: 12px; border-bottom: 1px solid #1a1a1a;
+        align-items: center;
+    }
+    .tool-icon { font-size: 0.8rem; color: #e2e8f0; background: #4c5052; padding: 3px 9px; border-radius: 4px; border: 1px solid #5c6062; cursor: pointer; opacity: 0.9; }
+    .tool-icon:hover { opacity: 1; background: #5c6062; }
+    
+    .debugger-body {
+        display: flex; flex: 1; min-height: 0; background: #2b2b2b;
+    }
+    .debugger-code {
+        flex: 2; border-right: 1px solid #1a1a1a; background: #2b2b2b;
+        overflow-y: auto; padding: 16px; font-family: 'JetBrains Mono', Consolas, monospace;
+        font-size: 15px; line-height: 1.6; color: #a9b7c6;
+    }
+    .debugger-line { display: flex; padding: 0 4px; border-radius: 2px; }
+    
+    /* Highlight like Thonny */
+    .debugger-line.active { background: #32593d; color: #a9b7c6; outline: 1px solid #4a8c5b;}
+    
+    .debugger-lineno { width: 30px; color: #606366; text-align: right; margin-right: 16px; user-select: none; }
+    
+    .debugger-sidebar {
+        flex: 1; display: flex; flex-direction: column; background: #2b2b2b;
+    }
+    .debugger-vars { flex: 1; padding: 16px; overflow-y: auto; }
+    .vars-title { font-size: 0.85rem; color: #cccccc; margin-bottom: 12px; font-weight: normal;}
+    .var-table { width: 100%; border-collapse: collapse; }
+    .var-table th, .var-table td { padding: 4px 8px; text-align: left; border: 1px solid #3c3f41; font-family: 'JetBrains Mono', monospace; font-size: 13px;}
+    .var-table th { color: #cccccc; background: #3c3f41; font-weight: normal;}
+    .var-table td { color: #a5c261; }
+    .var-table td:first-child { color: #9876aa;}
+    
+    .debugger-output { height: 120px; border-top: 1px solid #1a1a1a; padding: 12px; background: #2b2b2b;}
+    .output-title { font-size: 0.85rem; color: #cccccc; margin-bottom: 8px;}
+    .output-content { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #a9b7c6; white-space: pre-wrap; margin: 0; }
+    
+    /* AI EXPLANATION BOX */
+    .ai-explanation-box {
+        background: #1e1e2e; padding: 12px 16px;
+        border-top: 1px solid #1a1a1a;
+        display: flex; gap: 12px; align-items: center;
+        box-shadow: 0 -4px 10px rgba(0,0,0,0.3);
+    }
+    .ai-explanation-icon { font-size: 1.8rem; animation: float 3s ease-in-out infinite;}
+    .ai-explanation-text { color: #a6e3a1; font-size: 0.95rem; font-weight: 500; font-family: 'Inter', sans-serif;}
+    
+    @keyframes float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-4px); }
+    }
+
+    .debugger-controls {
+        background: #3c3f41; padding: 12px 20px;
+        border-top: 1px solid #1a1a1a;
+        display: flex; gap: 12px; justify-content: center; align-items: center;
+    }
+    .ctrl-btn { 
+        padding: 6px 16px; border-radius: 4px; font-weight: 500; cursor: pointer;
+        border: 1px solid #555; display: flex; align-items: center; gap: 6px; transition: 0.1s;
+        font-family: 'Segoe UI', Tahoma, sans-serif;
+    }
+    .ctrl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-prev { background: #4c5052; color: #dfdfdf; }
+    .btn-prev:hover:not(:disabled) { background: #5c6062; }
+    .btn-next { background: #499c54; color: white; border-color: #3b8244;}
+    .btn-next:hover:not(:disabled) { background: #52ad5e; }
+    </style>
+
+    <!-- DEBUGGER MODAL -->
+    <div class="debugger-modal" id="debugger-modal">
+        <div class="debugger-content">
+            <div class="debugger-header">
+                <div class="debugger-title">Thonny - Dành cho Onhsg</div>
+                <button class="close-debugger" id="close-debugger">&times;</button>
+            </div>
+            
+            <div class="debugger-menubar">
+                <div class="menu-item">Tệp</div>
+                <div class="menu-item">Chỉnh sửa</div>
+                <div class="menu-item">Xem</div>
+                <div class="menu-item">Chạy</div>
+                <div class="menu-item">Công cụ</div>
+                <div class="menu-item">Trợ giúp</div>
+            </div>
+            
+            <div class="debugger-toolbar">
+                <span class="tool-icon" title="Chạy script">Chạy</span>
+                <span class="tool-icon" title="Debug script">Debug</span>
+                <span class="debugger-sep"></span>
+                <span class="tool-icon" title="Bước nhảy qua (F6)">Bước qua</span>
+                <span class="tool-icon" title="Bước nhảy vào (F7)">Vào hàm</span>
+                <span class="tool-icon" title="Nhảy ra ngoài">Ra ngoài</span>
+                <span class="debugger-sep"></span>
+                <span class="tool-icon" title="Dừng">Dừng</span>
+            </div>
+
+            <div class="debugger-body">
+                <div class="debugger-code" id="debugger-code-view">
+                    <!-- Lines injected via JS -->
+                </div>
+                <div class="debugger-sidebar">
+                    <div class="debugger-vars">
+                        <div class="vars-title">Variables</div>
+                        <table class="var-table">
+                            <thead><tr><th>Name</th><th>Value</th></tr></thead>
+                            <tbody id="debugger-vars-body">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="debugger-output">
+                        <div class="output-title">Shell</div>
+                        <pre class="output-content" id="debugger-stdout"></pre>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="ai-explanation-box">
+                <div>
+                    <div class="ai-explanation-kicker">AI Mentor giải thích:</div>
+                    <div class="ai-explanation-text" id="debugger-explanation">Đang nạp dữ liệu...</div>
+                </div>
+            </div>
+
+            <div class="debugger-controls">
+                <div class="debugger-status-text" id="debugger-status">Bước 0 / 0</div>
+                <button class="ctrl-btn btn-prev" id="debugger-prev">Lùi lại</button>
+                <button class="ctrl-btn btn-next" id="debugger-next">Tới (F6)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== TEACHER PORTAL VIEW (FULL-PAGE WORKSPACE, KHÔNG NỔI) ===== -->
+    <section class="teacher-view hidden" id="teacher-view" aria-label="Không gian làm việc Giáo viên">
+        <aside class="teacher-sidebar" id="teacher-sidebar">
+            <div class="teacher-brand-card" id="teacher-sidebar-class-card">
+                <div class="teacher-brand-top-row">
+                    <div class="teacher-role-kicker">CỔNG GIÁO VIÊN</div>
+                    <button type="button" class="teacher-quick-add-btn" id="tp-btn-quick-new-class" title="Tạo thêm lớp học mới">+ Lớp mới</button>
+                </div>
+                <div class="teacher-switcher-wrap hidden" id="tp-class-switcher-wrap">
+                    <label for="tp-class-switcher" class="teacher-switcher-label">Đang làm việc trên lớp</label>
+                    <select id="tp-class-switcher" class="teacher-class-switcher" aria-label="Chọn lớp học"></select>
+                </div>
+                <div class="teacher-class-name" id="tp-sidebar-class-name">Đang tải lớp học...</div>
+                <div class="teacher-class-meta" id="tp-sidebar-class-meta">Quản lý lớp &amp; bài tập</div>
+                <div class="teacher-code-box hidden" id="tp-sidebar-code-box">
+                    <div class="teacher-code-row">
+                        <span class="teacher-code-lbl">Mã lớp</span>
+                        <span class="teacher-code-val" id="tp-sidebar-class-code">---</span>
+                    </div>
+                    <button type="button" class="teacher-copy-btn" id="tp-btn-copy-code">Sao chép</button>
+                </div>
+                <div class="teacher-mode-pill hidden" id="tp-sidebar-mode-pill">
+                    <span class="teacher-mode-dot" id="tp-sidebar-mode-dot"></span>
+                    <span id="tp-sidebar-mode-text">Chế độ lớp</span>
+                </div>
+            </div>
+
+            <nav class="teacher-nav" id="teacher-sidebar-nav" aria-label="Điều hướng Giáo viên">
+                <button type="button" class="teacher-nav-item" data-teacher-tab="classes" id="tp-nav-classes">
+                    <span class="teacher-nav-label">Quản lý lớp học</span>
+                    <span class="teacher-nav-count" id="tp-nav-classes-count">0</span>
+                </button>
+                <button type="button" class="teacher-nav-item active" data-teacher-tab="overview" id="tp-nav-overview">
+                    <span class="teacher-nav-label">Tổng quan lớp</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-teacher-tab="students" id="tp-nav-students">
+                    <span class="teacher-nav-label">Quản lý học sinh</span>
+                    <span class="teacher-nav-count" id="tp-nav-students-count">0</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-teacher-tab="assignments" id="tp-nav-assignments">
+                    <span class="teacher-nav-label">Giao bài tập</span>
+                    <span class="teacher-nav-count" id="tp-nav-assignments-count">0</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-teacher-tab="exams" id="tp-nav-exams">
+                    <span class="teacher-nav-label">Tổ chức Kì thi</span>
+                    <span class="teacher-nav-count" id="tp-nav-exams-count">0</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-teacher-tab="leaderboard" id="tp-nav-leaderboard">
+                    <span class="teacher-nav-label">Bảng xếp hạng lớp</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-teacher-tab="live" id="tp-nav-live">
+                    <span class="teacher-nav-label">Hoạt động trực tiếp</span>
+                    <span class="teacher-live-pill">LIVE</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-teacher-tab="settings" id="tp-nav-settings">
+                    <span class="teacher-nav-label">Cài đặt lớp học</span>
+                </button>
+            </nav>
+
+            <div class="teacher-sidebar-footer">
+                <button type="button" class="teacher-footer-btn" id="tp-btn-open-curriculum">
+                    Xem kho bài giảng HSG / THPT
+                </button>
+                <button type="button" class="teacher-footer-btn teacher-footer-logout" id="tp-btn-logout">
+                    Đăng xuất tài khoản
+                </button>
+            </div>
+        </aside>
+
+        <div class="teacher-main" id="teacher-main">
+            <div class="teacher-main-inner" id="teacher-workspace-body">
+                <!-- Populated dynamically by JS -->
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== STUDENT PORTAL VIEW (FULL-PAGE WORKSPACE, KHÔNG NỔI) ===== -->
+    <section class="teacher-view student-portal-view hidden" id="student-view" aria-label="Không gian Lớp học Học sinh">
+        <aside class="teacher-sidebar" id="student-sidebar">
+            <div class="teacher-brand-card" id="student-sidebar-class-card">
+                <div class="teacher-brand-top-row">
+                    <div class="teacher-role-kicker student-role-kicker">CỔNG HỌC SINH</div>
+                </div>
+                <div class="teacher-class-name" id="sp-sidebar-class-name">Đang tải lớp học...</div>
+                <div class="teacher-class-meta" id="sp-sidebar-class-meta">Tham gia lớp &amp; làm bài</div>
+                <div class="teacher-code-box hidden" id="sp-sidebar-code-box">
+                    <div class="teacher-code-row">
+                        <span class="teacher-code-lbl">Mã lớp</span>
+                        <span class="teacher-code-val" id="sp-sidebar-class-code">---</span>
+                    </div>
+                    <button type="button" class="teacher-copy-btn" id="sp-btn-copy-code">Sao chép</button>
+                </div>
+                <div class="teacher-mode-pill hidden" id="sp-sidebar-status-pill">
+                    <span class="teacher-mode-dot" id="sp-sidebar-status-dot"></span>
+                    <span id="sp-sidebar-status-text">Đang học</span>
+                </div>
+            </div>
+
+            <nav class="teacher-nav" id="student-sidebar-nav" aria-label="Điều hướng Học sinh">
+                <button type="button" class="teacher-nav-item active" data-student-tab="overview" id="sp-nav-overview">
+                    <span class="teacher-nav-label">Tổng quan lớp</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-student-tab="exams" id="sp-nav-exams">
+                    <span class="teacher-nav-label">Kì thi chính thức</span>
+                    <span class="teacher-nav-count" id="sp-nav-exams-count">0</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-student-tab="homework" id="sp-nav-homework">
+                    <span class="teacher-nav-label">Bài tập về nhà</span>
+                    <span class="teacher-nav-count" id="sp-nav-homework-count">0</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-student-tab="reviews" id="sp-nav-reviews">
+                    <span class="teacher-nav-label">Nhận xét AI &amp; Điểm thi</span>
+                    <span class="teacher-nav-count" id="sp-nav-reviews-count">0</span>
+                </button>
+                <button type="button" class="teacher-nav-item" data-student-tab="info" id="sp-nav-info">
+                    <span class="teacher-nav-label">Thông tin lớp học</span>
+                </button>
+            </nav>
+
+            <div class="teacher-sidebar-footer">
+                <button type="button" class="teacher-footer-btn" id="sp-btn-open-curriculum">
+                    Xem kho bài giảng HSG / THPT
+                </button>
+                <button type="button" class="teacher-footer-btn teacher-footer-logout" id="sp-btn-logout">
+                    Đăng xuất tài khoản
+                </button>
+            </div>
+        </aside>
+
+        <div class="teacher-main" id="student-main">
+            <div class="teacher-main-inner" id="student-workspace-body">
+                <!-- Populated dynamically by JS -->
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== ADMIN VIEW ===== -->
+    <div class="admin-view hidden" id="admin-view">
+        <div class="admin-container">
+            <h2>Bảng điều khiển Quản trị (Owner)</h2>
+            <div class="table-responsive">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Họ tên</th>
+                            <th>Email</th>
+                            <th>Vai trò</th>
+                            <th>Ngày tạo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-users-list">
+                        <!-- Render users via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODALS ===== -->
+    <!-- About Project & AI Disclosure Modal (Thông tư 84/2026 Điều 15) -->
+    <div class="modal-overlay hidden" id="modal-about-project">
+        <div class="modal-content modal-large-content">
+            <div class="modal-classroom-header">
+                <div class="classroom-title-area">
+                    <div>
+                        <h2>Về Dự Án &amp; Khai Báo Minh Bạch AI</h2>
+                        <p class="classroom-subtitle">Nền tảng ôn luyện HSG Python &amp; Tin học THPT Quốc gia (GDPT 2018)</p>
+                    </div>
+                </div>
+                <button type="button" class="modal-close" aria-label="Đóng" onclick="closeModal('modal-about-project')">×</button>
+            </div>
+            <div class="modal-inner-scroll about-project-body">
+                <div class="about-grid">
+                    <div class="about-card">
+                        <h3>1. Thông tin tác giả &amp; Mục tiêu đề tài</h3>
+                        <ul class="about-list">
+                            <li><strong>Tên sản phẩm:</strong> HSG Python — Cổng Ôn Luyện &amp; Học Tập Tin Học Toàn Diện</li>
+                            <li><strong>Tác giả thực hiện:</strong> Đinh Tiến Đạt (TDat)</li>
+                            <li><strong>Bài toán giải quyết:</strong> Giúp học sinh tiếp cận lập trình thi HSG Python và ôn thi Tốt nghiệp THPT từ con số 0 với bài giảng chuẩn hóa, hệ thống chấm code tự động, trình gỡ lỗi trực quan và công cụ lớp học dành cho giáo viên.</li>
+                        </ul>
+                    </div>
+                    <div class="about-card">
+                        <h3>2. Công nghệ &amp; Kiến trúc kỹ thuật</h3>
+                        <ul class="about-list">
+                            <li><strong>Backend:</strong> FastAPI (Python), SQLite chế độ WAL, bộ máy chấm bài đa luồng cô lập tiến trình (<code>subprocess</code> với giới hạn thời gian).</li>
+                            <li><strong>Trình gỡ lỗi trực quan:</strong> Theo dõi từng dòng thực thi qua <code>sys.settrace</code> &amp; phân tích cây cú pháp AST (kiểu Thonny).</li>
+                            <li><strong>Frontend:</strong> SPA thuần HTML/CSS/JS, trình soạn thảo CodeMirror 5, hiển thị công thức toán học KaTeX và phân tích đề Word (<code>.docx</code>).</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="about-card about-ai-disclosure">
+                    <h3>3. Khai báo việc sử dụng Trí tuệ nhân tạo (Theo Thông tư 84/2026/TT-BGDĐT, Điều 15)</h3>
+                    <div class="about-disclosure-cols">
+                        <div>
+                            <h4>Phần tác giả tự nghiên cứu, thiết kế &amp; lập trình</h4>
+                            <ul class="about-list">
+                                <li>Toàn bộ kiến trúc hệ thống API, xác thực tài khoản và phân quyền (Học sinh / Giáo viên / Quản trị).</li>
+                                <li>Bộ máy chấm code tự động 10 test case kèm bộ sinh dữ liệu ngẫu nhiên kiểm tra hiệu năng $O(N^2)$ so với $O(N)$.</li>
+                                <li>Hệ thống quản lý lớp học (chế độ Mở/Đóng, duyệt học sinh, bảng xếp hạng, bóc tách đề thi Word <code>.docx</code>).</li>
+                                <li>Nội dung 8 chặng lý thuyết HSG (24 bài tập) và 5 chuyên đề trọng tâm THPT Quốc gia (100 câu trắc nghiệm kèm bẫy thi).</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4>Phạm vi tích hợp &amp; sử dụng AI trong sản phẩm</h4>
+                            <ul class="about-list">
+                                <li><strong>Mục đích:</strong> Đóng vai trò trợ giảng ảo (<em>Thầy giáo AI</em> giải đáp thắc mắc lý thuyết bám sát bài đang mở và <em>AI Mentor</em> gợi ý tối ưu sau khi nộp bài).</li>
+                                <li><strong>Cách vận hành:</strong> Tích hợp mô hình ngôn ngữ lớn (Gemini API kèm bộ điều phối dự phòng và bộ nhớ đệm phía máy chủ); kết quả đúng/sai và điểm số được chấm hoàn toàn bằng bộ máy test thuật toán xác định, không phụ thuộc AI.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Classroom Guest Preview Modal (Khi chưa đăng nhập bấm Lớp học) -->
+    <div class="modal-overlay hidden" id="modal-classroom-preview">
+        <div class="modal-content modal-preview-content">
+            <button type="button" class="modal-close" aria-label="Đóng" onclick="closeModal('modal-classroom-preview')">×</button>
+            <h2 class="modal-preview-title">Không Gian Lớp Học Trực Tuyến</h2>
+            <p class="modal-preview-lead">
+                Kết nối giáo viên và học sinh trên cùng một nền tảng chấm bài tự động và theo dõi tiến độ.
+            </p>
+            <div class="classroom-preview-grid">
+                <div class="classroom-preview-card">
+                    <h4>Dành cho Giáo viên</h4>
+                    <p>Tạo mã lớp chế độ Mở/Đóng, giao bài code Python hoặc tải nhanh đề trắc nghiệm từ file Word (.docx), xem code &amp; nhận xét AI của từng học sinh và theo dõi bảng xếp hạng.</p>
+                </div>
+                <div class="classroom-preview-card">
+                    <h4>Dành cho Học sinh</h4>
+                    <p>Nhập mã lớp do thầy/cô cung cấp để nhận bài tập riêng, nộp code chấm tự động, thi trắc nghiệm có đồng hồ đếm giờ và xem lời giải chi tiết.</p>
+                </div>
+            </div>
+            <div class="modal-actions-split">
+                <button type="button" class="btn-primary modal-action-grow" onclick="closeModal('modal-classroom-preview'); openModal('modal-login');">Đăng nhập để vào Lớp học</button>
+                <button type="button" class="btn-secondary" onclick="closeModal('modal-classroom-preview'); openModal('modal-register');">Đăng ký tài khoản</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Modal -->
+    <div class="modal-overlay hidden" id="modal-login">
+        <div class="modal-content">
+            <button type="button" class="modal-close" aria-label="Đóng" onclick="closeModals()">×</button>
+            <h2>Đăng nhập</h2>
+            <div class="form-group">
+                <label>Email (Gmail)</label>
+                <input type="email" id="login-email" placeholder="example@gmail.com" autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label>Mật khẩu</label>
+                <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password">
+            </div>
+            <button class="btn-primary" id="btn-submit-login">Đăng nhập</button>
+            <p class="modal-switch">Chưa có tài khoản? <a href="#" id="link-to-register">Đăng ký ngay</a></p>
+        </div>
+    </div>
+
+    <!-- Register Modal -->
+    <div class="modal-overlay hidden" id="modal-register">
+        <div class="modal-content">
+            <button type="button" class="modal-close" aria-label="Đóng" onclick="closeModals()">×</button>
+            <h2>Đăng ký tài khoản mới</h2>
+            <div class="form-group">
+                <label>Họ tên (Full Name)</label>
+                <input type="text" id="reg-name" placeholder="Nguyễn Văn A">
+            </div>
+            <div class="form-group">
+                <label>Email (Gmail)</label>
+                <input type="email" id="reg-email" placeholder="example@gmail.com">
+            </div>
+            <div class="form-group">
+                <label>Mật khẩu</label>
+                <input type="password" id="reg-password" placeholder="••••••••">
+            </div>
+            <div class="form-group">
+                <label>Nhập lại mật khẩu</label>
+                <input type="password" id="reg-repassword" placeholder="••••••••">
+            </div>
+            <div class="form-group otp-group">
+                <label>Mã xác thực Mail</label>
+                <div class="otp-input-row">
+                    <input type="text" id="reg-otp" placeholder="123456" maxlength="6">
+                    <button class="btn-secondary" id="btn-send-otp">Gửi mã</button>
+                </div>
+                <small id="otp-status" class="otp-status-note"></small>
+            </div>
+            <button class="btn-primary" id="btn-submit-register">Đăng ký</button>
+            <p class="modal-switch">Đã có tài khoản? <a href="#" id="link-to-login">Đăng nhập</a></p>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div class="modal-overlay hidden" id="modal-profile">
+        <div class="modal-content modal-profile-content">
+            <button type="button" class="modal-close" aria-label="Đóng" onclick="closeModals()">×</button>
+            <div class="profile-modal-head">
+                <div class="profile-avatar-lg" id="prof-avatar-lg">HS</div>
+                <h2 id="prof-name" class="prof-name-heading">Tên</h2>
+                <p class="prof-role" id="prof-role">Vai trò</p>
+                <p class="prof-email" id="prof-email">Email</p>
+            </div>
+            <div class="profile-summary-box" id="prof-summary-box">
+                <div class="profile-stat-item">
+                    <span class="profile-stat-lbl">Tiến độ HSG</span>
+                    <span class="profile-stat-val" id="prof-hsg-progress">0/24 bài</span>
+                </div>
+                <div class="profile-stat-item">
+                    <span class="profile-stat-lbl">Trắc nghiệm THPT</span>
+                    <span class="profile-stat-val" id="prof-thpt-progress">0/100 câu</span>
+                </div>
+            </div>
+            <div class="profile-actions-row">
+                <button type="button" class="btn-secondary" onclick="closeModals(); openClassroomModal();">Mở Lớp học</button>
+                <button type="button" class="btn-danger" id="btn-logout">Đăng xuất</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Classroom Modal -->
+    <div class="modal-overlay hidden" id="modal-classroom">
+        <div class="modal-content modal-classroom-content">
+            <div class="modal-classroom-header">
+                <div class="classroom-title-area">
+                    <div>
+                        <h2 id="classroom-main-title">Hệ Thống Lớp Học</h2>
+                        <p class="classroom-subtitle" id="classroom-main-sub">Quản lý lớp học, phân phối bài tập và theo dõi tiến độ</p>
+                    </div>
+                </div>
+                <button type="button" class="modal-close" aria-label="Đóng" onclick="closeModals()">×</button>
+            </div>
+            <div class="classroom-modal-body" id="classroom-modal-body">
+                <!-- Dynamically populated based on role and class status -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Detail Inspection Modal (For Teachers) -->
+    <div class="modal-overlay hidden" id="modal-student-detail">
+        <div class="modal-content modal-large-content">
+            <div class="modal-classroom-header">
+                <div class="classroom-title-area">
+                    <div>
+                        <h2 id="student-detail-name">Học sinh</h2>
+                        <p class="classroom-subtitle" id="student-detail-meta">Email & thông tin lộ trình</p>
+                    </div>
+                </div>
+                <button type="button" class="modal-close" aria-label="Đóng" onclick="closeStudentDetailModal()">×</button>
+            </div>
+            <div class="modal-inner-scroll" id="student-detail-body">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Submission & Code Inspection Modal (For Teachers & Students) -->
+    <div class="modal-overlay hidden" id="modal-submission-detail">
+        <div class="modal-content modal-code-viewer-content">
+            <div class="modal-classroom-header">
+                <div class="classroom-title-area">
+                    <div>
+                        <h2 id="submission-viewer-title">Chi Tiết Bài Nộp</h2>
+                        <p class="classroom-subtitle" id="submission-viewer-meta">Điểm số & thời gian</p>
+                    </div>
+                </div>
+                <button type="button" class="modal-close" aria-label="Đóng" onclick="closeSubmissionDetailModal()">×</button>
+            </div>
+            <div class="modal-inner-scroll" id="submission-viewer-body">
+                <!-- Code & AI feedback -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Online Quiz Exam Modal -->
+    <div class="modal-overlay hidden" id="modal-student-quiz">
+        <div class="modal-content modal-quiz-exam-content">
+            <div class="modal-classroom-header">
+                <div class="classroom-title-area">
+                    <div>
+                        <h2 id="quiz-exam-title">Đề Thi Trắc Nghiệm</h2>
+                        <p class="classroom-subtitle" id="quiz-exam-meta">Giáo viên phụ trách • Thời gian làm bài</p>
+                    </div>
+                </div>
+                <div class="quiz-exam-top-actions">
+                    <div class="quiz-timer-box" id="quiz-timer-box">
+                        <span class="timer-value" id="quiz-timer-val">45:00</span>
+                    </div>
+                    <button class="btn-primary quiz-top-submit-btn" id="btn-submit-exam-quiz">
+                        Nộp Bài
+                    </button>
+                    <button type="button" class="modal-close" aria-label="Đóng" onclick="closeStudentQuizModal()">×</button>
+                </div>
+            </div>
+            <div class="quiz-exam-body" id="quiz-exam-body">
+                <!-- Main quiz questions on left, answer sheet palette on right -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Teacher Management Modals -->
+    <!-- Modal Reset Mật Khẩu Học Sinh -->
+    <div class="modal-overlay hidden" id="modal-reset-student-pwd">
+        <div class="modal-content modal-compact-content">
+            <button type="button" class="modal-close" aria-label="Đóng" onclick="closeModal('modal-reset-student-pwd')">×</button>
+            <h2 class="modal-compact-title">Đặt Lại Mật Khẩu</h2>
+            <p id="reset-pwd-student-name" class="modal-compact-subtitle"></p>
+            <div class="form-group">
+                <label>Mật khẩu mới (Tối thiểu 6 ký tự)</label>
+                <div class="modal-inline-row">
+                    <input type="text" id="reset-pwd-input" placeholder="Ví dụ: 123456" class="input-mono-strong">
+                    <button type="button" class="btn-secondary btn-nowrap" id="btn-generate-pwd" title="Tạo mật khẩu ngẫu nhiên">Ngẫu nhiên</button>
+                </div>
+            </div>
+            <div class="modal-actions-split">
+                <button class="btn-primary modal-action-grow" id="btn-confirm-reset-pwd">Xác Nhận Cấp Mật Khẩu</button>
+                <button class="btn-secondary btn-cancel-compact" onclick="closeModal('modal-reset-student-pwd')">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Đổi Tên Lớp Học -->
+    <div class="modal-overlay hidden" id="modal-rename-class">
+        <div class="modal-content modal-compact-content">
+            <button type="button" class="modal-close" aria-label="Đóng" onclick="closeModal('modal-rename-class')">×</button>
+            <h2 class="modal-compact-title">Đổi Tên Lớp Học</h2>
+            <p class="modal-compact-subtitle">Tên lớp mới sẽ hiển thị cho toàn bộ học sinh</p>
+            <div class="form-group">
+                <label>Tên lớp học mới</label>
+                <input type="text" id="rename-class-input" placeholder="Nhập tên lớp..." class="input-bold">
+            </div>
+            <div class="modal-actions-split">
+                <button class="btn-primary modal-action-grow" id="btn-confirm-rename-class">Lưu Tên Mới</button>
+                <button class="btn-secondary btn-cancel-compact" onclick="closeModal('modal-rename-class')">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Đổi Mã Lớp Học -->
+    <div class="modal-overlay hidden" id="modal-change-code">
+        <div class="modal-content modal-compact-content">
+            <button type="button" class="modal-close" aria-label="Đóng" onclick="closeModal('modal-change-code')">×</button>
+            <h2 class="modal-compact-title">Đổi Mã Lớp Học</h2>
+            <p class="modal-compact-subtitle">Mã lớp cũ sẽ không còn hiệu lực. Học sinh đã vào lớp vẫn được giữ nguyên.</p>
+            <div class="form-group">
+                <label>Mã lớp mới (để trống hệ thống sẽ tự sinh ngẫu nhiên)</label>
+                <input type="text" id="change-code-input" placeholder="Ví dụ: TIN12B, HSG999" maxlength="10" class="input-code-upper">
+            </div>
+            <div class="modal-actions-split">
+                <button class="btn-primary modal-action-grow" id="btn-confirm-change-code">Xác Nhận Đổi Mã</button>
+                <button class="btn-secondary btn-cancel-compact" onclick="closeModal('modal-change-code')">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Class Exam Room Modal (Phòng thi chính thức chống gian lận) -->
+    <div class="modal-overlay hidden" id="modal-class-exam">
+        <div class="modal-content modal-quiz-exam-content cexam-modal-shell">
+            <div class="modal-classroom-header">
+                <div class="classroom-title-area">
+                    <div>
+                        <h2 id="cexam-title">Phòng Thi Lớp Học</h2>
+                        <p class="classroom-subtitle" id="cexam-meta">Mã đề • Lớp học</p>
+                    </div>
+                </div>
+                <div class="quiz-exam-top-actions">
+                    <span class="cexam-shield-badge" id="cexam-shield-badge">Vi phạm: 0/3</span>
+                    <div class="quiz-timer-box" id="cexam-timer-box">
+                        <span class="timer-value" id="cexam-timer-val">45:00</span>
+                    </div>
+                    <button type="button" class="lab-btn lab-btn-sm" id="cexam-btn-fullscreen">Toàn màn hình</button>
+                    <button type="button" class="btn-primary quiz-top-submit-btn" id="cexam-btn-submit">Nộp Bài</button>
+                    <button type="button" class="modal-close" aria-label="Đóng" onclick="closeClassExamModal()">×</button>
+                </div>
+            </div>
+            <div class="cexam-proctor-banner hidden" id="cexam-proctor-banner"></div>
+            <div class="cexam-watermark-layer" id="cexam-watermark-layer" aria-hidden="true"></div>
+            <div class="cexam-blur-guard hidden" id="cexam-blur-guard">
+                <div class="cexam-fs-lock-card">
+                    <h3>Cảnh báo: Rời cửa sổ phòng thi</h3>
+                    <p>Nội dung đề thi đã tự động làm mờ. Vui lòng quay lại phòng thi ngay, thời gian rời phòng thi đang được ghi nhận!</p>
+                </div>
+            </div>
+            <div class="cexam-fs-lock-overlay hidden" id="cexam-fs-lock-overlay">
+                <div class="cexam-fs-lock-card">
+                    <h3>Cảnh báo: Đã thoát chế độ Toàn màn hình</h3>
+                    <p id="cexam-fs-countdown-msg">Phòng thi yêu cầu bật toàn màn hình liên tục. Vui lòng bật lại trong vòng 10 giây nếu không hệ thống sẽ cộng thêm vi phạm.</p>
+                    <button type="button" class="btn-primary" id="cexam-btn-reenter-fs" style="width:auto;padding:10px 24px;">Quay lại Toàn màn hình</button>
+                </div>
+            </div>
+            <div class="quiz-exam-body" id="cexam-body"></div>
+        </div>
+    </div>
+
+    <script src="/static/app.js?v=61"></script>
+    <script src="/static/lab.js?v=61"></script>
+    <script src="/static/exams.js?v=62"></script>
+</body>
+</html>

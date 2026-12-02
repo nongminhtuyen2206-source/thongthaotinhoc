@@ -1,0 +1,48 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+
+# Environment & Secret files
+.env
+.env.*
+!.env.example
+.neon
+
+# Node / Neon CLI local dependencies
+node_modules/
+
+# SQLite Database
+*.db
+*.sqlite
+*.sqlite3
+backend/*.db
+
+# Local scratch & sample docs
+scratch_*.py
+temp_content.txt
+De_Thi_THPT_*.docx
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Testing & Caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Operating System files
+.DS_Store
+Thumbs.db
+.neon
+node_modules/

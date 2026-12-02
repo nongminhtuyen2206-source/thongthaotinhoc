@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+.neon
+node_modules
+__pycache__
+*.pyc
+*.db
+*.sqlite
+*.sqlite3
+backend/*.db
+scratch_*.py
+temp_content.txt
+*.docx
+.agents
+.antigravity

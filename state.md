@@ -1,0 +1,9 @@
+- **Đã hoàn thành:**
+  1. Tách riêng hoàn toàn mục **Giao bài tập** (`Giao Bài Tập Về Nhà`) và **Tổ chức Kì thi** (`Tổ Chức Kì Thi Lớp Học`) ở cả Cổng Giáo Viên và Lớp học Học sinh ([index.html](file:///d:/Onhsg_ChuyenMay/Onhsg/frontend/index.html), [app.js](file:///d:/Onhsg_ChuyenMay/Onhsg/frontend/app.js), [exams.js](file:///d:/Onhsg_ChuyenMay/Onhsg/frontend/exams.js)).
+  2. Triển khai quy chế cổng phòng thi kiểu thi học kì tại trường trong [database.py](file:///d:/Onhsg_ChuyenMay/Onhsg/backend/database.py) (`exam_late_permissions`, `late_entry_minutes`, `one_question_per_page`, `active_session_token`, `last_heartbeat_at`, `away_seconds_total`) và [exams.py](file:///d:/Onhsg_ChuyenMay/Onhsg/backend/exams.py):
+     - Chỉ nhập Giờ bắt đầu, Thời lượng làm bài, và Thời gian mở cổng vào thi (mặc định 5 phút — vd 8h00 mở, 8h05 khóa cổng `entry_locked`, không cho HS tự vào thêm trừ khi gửi xin phép và Giáo viên duyệt `allow-late`).
+     - Hết giờ làm bài chung tự động khóa & thu bài toàn lớp.
+  3. Nâng cấp chống gian lận 7 lớp: Single-Session token + `BroadcastChannel` chống 2 tab/2 máy, Heartbeat 5s + phát hiện mất tín hiệu >25s + GV đình chỉ nóng (`force-lock`), Fullscreen lock đếm ngược 10s, làm mờ đề + đo tổng giây rời phòng thi, phát hiện chia đôi màn hình / màn hình phụ, Watermark SVG định danh + `@media print` + chặn `PrintScreen`/Copy/DevTools, quét sâu 35+ tiện ích AI & Shadow DOM, tùy chọn hiển thị từng câu 1.
+  4. Kiểm thử tự động [test_exams_proctor.py](file:///C:/Users/admin/.gemini/antigravity/brain/73c940db-c76f-494f-b841-09d280c8d7c8/scratch/test_exams_proctor.py) đạt `ALL_PROCTOR_AND_GATE_TESTS_PASSED`; server Uvicorn đang chạy nền tại `http://localhost:8000` trả HTTP 200.
+- **Đang làm dở:** Không.
+- **Bước tiếp theo:** Nhấn `Ctrl + F5` tại `http://localhost:8000` để trải nghiệm mục **Tổ chức Kì thi** tách riêng và quy chế khóa cổng phòng thi.

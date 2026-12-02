@@ -27,6 +27,9 @@ SMTP_PORT = 465
 SMTP_EMAIL = os.environ.get("SMTP_EMAIL", "").strip()
 SMTP_APP_PASSWORD = os.environ.get("SMTP_APP_PASSWORD", "").strip()
 
+# Tạm tắt yêu cầu xác thực OTP khi đăng ký (bật lại bằng REQUIRE_OTP_ON_REGISTER=true)
+REQUIRE_OTP_ON_REGISTER = os.environ.get("REQUIRE_OTP_ON_REGISTER", "false").strip().lower() in ("1", "true", "yes", "on")
+
 auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
 admin_router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -39,7 +42,7 @@ class RegisterRequest(BaseModel):
     full_name: str
     email: EmailStr
     password: str
-    otp_code: str
+    otp_code: Optional[str] = ""
 
 class LoginRequest(BaseModel):
     email: EmailStr
@@ -209,25 +212,32 @@ async def api_send_otp(req: SendOTPRequest):
 async def api_register(req: RegisterRequest):
     conn = get_connection()
     cursor = conn.cursor()
-    
-    # Xác thực OTP
-    cursor.execute("SELECT otp_code, expires_at FROM otp_codes WHERE email = ?", (req.email,))
-    otp_record = cursor.fetchone()
-    if not otp_record:
+
+    # Kiểm tra email đã tồn tại chưa
+    cursor.execute("SELECT id FROM users WHERE email = ?", (req.email,))
+    if cursor.fetchone():
         conn.close()
-        raise HTTPException(status_code=400, detail="Chưa yêu cầu mã xác thực cho email này.")
-    
-    if otp_record["otp_code"] != req.otp_code:
-        conn.close()
-        raise HTTPException(status_code=400, detail="Mã xác thực không chính xác.")
-        
-    expires_at = datetime.fromisoformat(otp_record["expires_at"])
-    if datetime.now() > expires_at:
-        conn.close()
-        raise HTTPException(status_code=400, detail="Mã xác thực đã hết hạn.")
-        
-    # Xóa OTP sau khi dùng
-    cursor.execute("DELETE FROM otp_codes WHERE email = ?", (req.email,))
+        raise HTTPException(status_code=400, detail="Email này đã được đăng ký.")
+
+    # Xác thực OTP (đang tạm tắt mặc định, giữ nguyên logic để bật lại khi cần)
+    if REQUIRE_OTP_ON_REGISTER:
+        cursor.execute("SELECT otp_code, expires_at FROM otp_codes WHERE email = ?", (req.email,))
+        otp_record = cursor.fetchone()
+        if not otp_record:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Chưa yêu cầu mã xác thực cho email này.")
+
+        if otp_record["otp_code"] != (req.otp_code or "").strip():
+            conn.close()
+            raise HTTPException(status_code=400, detail="Mã xác thực không chính xác.")
+
+        expires_at = datetime.fromisoformat(otp_record["expires_at"])
+        if datetime.now() > expires_at:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Mã xác thực đã hết hạn.")
+
+        # Xóa OTP sau khi dùng
+        cursor.execute("DELETE FROM otp_codes WHERE email = ?", (req.email,))
     
     # Tạo user
     hashed_pwd = get_password_hash(req.password)

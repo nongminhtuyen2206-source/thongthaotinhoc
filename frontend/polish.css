@@ -1895,6 +1895,24 @@ body::before {
     margin-top: 0;
 }
 .otp-status-note { color: var(--accent-primary); }
+.otp-group.otp-disabled {
+    opacity: 0.45;
+    filter: grayscale(0.45);
+    user-select: none;
+}
+.otp-group.otp-disabled input,
+.otp-group.otp-disabled button {
+    cursor: not-allowed;
+    pointer-events: none;
+}
+.otp-group.otp-disabled .otp-status-note {
+    color: var(--text-muted, #94a3b8);
+}
+.otp-disabled-tag {
+    font-size: 0.78em;
+    font-weight: 500;
+    opacity: 0.85;
+}
 .prof-name-heading { margin: 10px 0 4px; }
 .quiz-top-submit-btn {
     padding: 8px 20px;

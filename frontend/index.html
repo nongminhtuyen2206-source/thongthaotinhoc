@@ -801,13 +801,13 @@
                 <label>Nhập lại mật khẩu</label>
                 <input type="password" id="reg-repassword" placeholder="••••••••">
             </div>
-            <div class="form-group otp-group">
-                <label>Mã xác thực Mail</label>
+            <div class="form-group otp-group otp-disabled" aria-disabled="true">
+                <label>Mã xác thực Mail <span class="otp-disabled-tag">(Tạm tắt)</span></label>
                 <div class="otp-input-row">
-                    <input type="text" id="reg-otp" placeholder="123456" maxlength="6">
-                    <button class="btn-secondary" id="btn-send-otp">Gửi mã</button>
+                    <input type="text" id="reg-otp" placeholder="Không cần nhập" maxlength="6" disabled>
+                    <button type="button" class="btn-secondary" id="btn-send-otp" disabled>Gửi mã</button>
                 </div>
-                <small id="otp-status" class="otp-status-note"></small>
+                <small id="otp-status" class="otp-status-note">Tạm thời không yêu cầu xác nhận mã OTP khi đăng ký.</small>
             </div>
             <button class="btn-primary" id="btn-submit-register">Đăng ký</button>
             <p class="modal-switch">Đã có tài khoản? <a href="#" id="link-to-login">Đăng nhập</a></p>

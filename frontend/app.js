@@ -3873,7 +3873,11 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
+// Tạm tắt yêu cầu mã OTP khi đăng ký (đổi thành true và bỏ class otp-disabled ở index.html để bật lại)
+const REQUIRE_OTP_ON_REGISTER = false;
+
 async function sendOtp() {
+    if (!REQUIRE_OTP_ON_REGISTER) return;
     const email = document.getElementById('reg-email').value.trim();
     const statusLabel = document.getElementById('otp-status');
     if (!email) return alert("Vui lòng nhập Email trước khi gửi mã.");
@@ -3901,9 +3905,11 @@ async function handleRegister() {
     const email = document.getElementById('reg-email').value.trim();
     const password = document.getElementById('reg-password').value;
     const repassword = document.getElementById('reg-repassword').value;
-    const otp_code = document.getElementById('reg-otp').value.trim();
+    const otp_code = REQUIRE_OTP_ON_REGISTER ? (document.getElementById('reg-otp')?.value.trim() || "") : "";
 
-    if (!full_name || !email || !password || !otp_code) return alert("Vui lòng điền đủ thông tin.");
+    if (!full_name || !email || !password || (REQUIRE_OTP_ON_REGISTER && !otp_code)) {
+        return alert("Vui lòng điền đủ thông tin.");
+    }
     if (password !== repassword) return alert("Mật khẩu không khớp.");
 
     try {

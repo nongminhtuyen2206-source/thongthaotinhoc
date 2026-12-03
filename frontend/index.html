@@ -2,7 +2,8 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#08111f">
     <title>HSG Python — Cổng Ôn Luyện & Học Tập Tin Học Toàn Diện</title>
     <meta name="description" content="Nền tảng dạy và luyện thi Học Sinh Giỏi & Tin học THPT từ con số 0. Lộ trình toàn diện, chấm bài tự động, AI Mentor nhận xét.">
 
@@ -34,8 +35,9 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
 
-    <link rel="stylesheet" href="/static/styles.css?v=61">
-    <link rel="stylesheet" href="/static/polish.css?v=61">
+    <link rel="stylesheet" href="/static/styles.css?v=67">
+    <link rel="stylesheet" href="/static/polish.css?v=63">
+    <link rel="stylesheet" href="/static/mobile.css?v=67">
     <script>
         (function () {
             try {
@@ -50,6 +52,7 @@
     <!-- ===== HEADER ===== -->
     <header id="app-header">
         <div class="header-left">
+            <button type="button" class="mobile-menu-btn" id="mobile-sidebar-toggle" aria-label="Mở danh mục bài học" title="Mở lộ trình học">☰</button>
             <button type="button" class="logo home-brand-btn" id="site-logo" title="Về trang chủ">
                 <span class="home-brand-label" id="logo-tdat">Trang chủ</span>
             </button>
@@ -81,11 +84,13 @@
         <aside class="sidebar" id="sidebar">
             <div class="sidebar-header">
                 <h2>Lộ trình học</h2>
+                <button type="button" class="mobile-sidebar-close" id="mobile-sidebar-close" aria-label="Đóng lộ trình">×</button>
             </div>
             <div class="sidebar-content" id="sidebar-stages">
                 <!-- Populated by JS -->
             </div>
         </aside>
+        <div class="mobile-sidebar-backdrop hidden" id="mobile-sidebar-backdrop" aria-hidden="true"></div>
 
         <!-- LEFT PANEL: Theory / Problem -->
         <section class="panel-left" id="panel-left">
@@ -1015,8 +1020,32 @@
         </div>
     </div>
 
-    <script src="/static/app.js?v=61"></script>
-    <script src="/static/lab.js?v=61"></script>
-    <script src="/static/exams.js?v=62"></script>
+    <!-- Mobile Bottom Navigation Bar (chỉ hiển thị trên điện thoại <= 768px) -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Điều hướng điện thoại">
+        <button type="button" class="mob-nav-item active" data-mob-nav="home" id="mob-nav-home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+            <span>Trang chủ</span>
+        </button>
+        <button type="button" class="mob-nav-item" data-mob-nav="drawer" id="mob-nav-drawer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>
+            <span>Bài học</span>
+        </button>
+        <button type="button" class="mob-nav-item" data-mob-nav="roadmap" id="mob-nav-roadmap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>Tiến trình</span>
+        </button>
+        <button type="button" class="mob-nav-item" data-mob-nav="classroom" id="mob-nav-classroom">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+            <span>Lớp học</span>
+        </button>
+        <button type="button" class="mob-nav-item" data-mob-nav="account" id="mob-nav-account">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+            <span id="mob-nav-account-label">Tài khoản</span>
+        </button>
+    </nav>
+
+    <script src="/static/app.js?v=67"></script>
+    <script src="/static/lab.js?v=63"></script>
+    <script src="/static/exams.js?v=67"></script>
 </body>
 </html>

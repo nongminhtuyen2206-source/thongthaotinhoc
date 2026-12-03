@@ -195,8 +195,14 @@ def _extract_tf_answers_from_line(ans_str: str, stmt_labels: List[str]) -> Optio
 def _strip_inline_tf_tag(stmt_text: str) -> Tuple[str, Optional[bool]]:
     """
     Tách nhãn (Đúng)/(Sai)/(Đ)/(S)/[Đúng]/[Sai] hoặc "- Đúng" / "- Sai" ở cuối mệnh đề.
+    Gỡ sạch cụm lựa chọn "(Đúng / Sai)" nếu cuối mệnh đề chưa ghi rõ 1 đáp án đơn lẻ.
     """
     s = stmt_text.strip()
+    pair_pat = r'\s*[\(\[]\s*(?:Đúng|Dung|True|Đ)\s*[/|\-]\s*(?:Sai|False|S)\s*[\)\]]\s*\.?$'
+    m_pair = re.search(pair_pat, s, re.IGNORECASE)
+    if m_pair:
+        return s[:m_pair.start()].strip(), None
+
     patterns = [
         r'\s*[\(\[]\s*(Đúng|Dung|Sai|True|False|[ĐDSFT])\s*[\)\]]\s*\.?$',
         r'\s*[-–—:]\s*(Đúng|Dung|Sai|True|False)\s*\.?$',
@@ -287,13 +293,14 @@ def parse_azota_text(raw_text: str, _keep_meta: bool = False) -> Dict[str, Any]:
         re.IGNORECASE,
     )
     section_tf_regex = re.compile(
-        r'^(?:PH[ẦA]N\s*(?:II|2)\b|.*(?:TR[ẮA]C\s*NGHI[ỆE]M\s*)?Đ[ÚU]NG\s*[/\-\s]\s*SAI\b)',
+        r'^(?:PH[ẦA]N\s*(?:II|2)\b|(?:II|2)\.\s*(?:C[ÂA]U\s*)?(?:TR[ẮA]C\s*NGHI[ỆE]M\s*)?Đ[ÚU]NG\s*[/\-\s]\s*SAI\b|(?:C[ÂA]U\s*)?TR[ẮA]C\s*NGHI[ỆE]M\s*Đ[ÚU]NG\s*[/\-\s]\s*SAI\b|B[ÀA]I\s*T[ẬA]P\s*Đ[ÚU]NG\s*[/\-\s]\s*SAI\b)',
         re.IGNORECASE,
     )
     section_mcq_regex = re.compile(
         r'^PH[ẦA]N\s*(?:I|1)\b(?!I)',
         re.IGNORECASE,
     )
+    end_footer_regex = re.compile(r'^[\-\s_=*—–]*H[ẾE]T[\-\s_=*—–]*$', re.IGNORECASE)
 
     questions: List[Dict[str, Any]] = []
     current_q: Optional[Dict[str, Any]] = None
@@ -479,19 +486,33 @@ def parse_azota_text(raw_text: str, _keep_meta: bool = False) -> Dict[str, Any]:
             })
 
     for line in lines:
+        if end_footer_regex.match(line):
+            finalize_current_q()
+            current_q = None
+            continue
+
+        is_opt_line = bool(re.match(r'^[A-Da-d][\.\:\)]\s*', line))
+
         # Nhận diện dòng chuyển PHẦN I / PHẦN II (Đúng/Sai)
-        if section_tf_regex.match(line) and not re.match(r'^(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*\d+', line, re.IGNORECASE):
+        if (
+            not is_opt_line
+            and section_tf_regex.match(line)
+            and not re.match(r'^(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*\d+', line, re.IGNORECASE)
+        ):
             finalize_current_q()
             current_q = None
             section_mode = "true_false"
             continue
-        if section_mcq_regex.match(line) and not re.match(r'^(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*\d+', line, re.IGNORECASE):
+        if (
+            not is_opt_line
+            and section_mcq_regex.match(line)
+            and not re.match(r'^(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*\d+', line, re.IGNORECASE)
+        ):
             finalize_current_q()
             current_q = None
             section_mode = "mcq"
             continue
 
-        is_opt_line = bool(re.match(r'^[A-Da-d][\.\:\)]\s*', line))
         m = q_start_regex.match(line) if not is_opt_line else None
 
         if m and (
@@ -527,16 +548,24 @@ def parse_azota_text(raw_text: str, _keep_meta: bool = False) -> Dict[str, Any]:
 
 
 def _extract_docx_paragraph_text(p) -> str:
-    parts = []
+    # Gom các run liên tiếp cùng kiểu định dạng (U / B / plain) để Word không cắt vụn "Câu 2:" hoặc "A."
+    grouped = []
     for r in p.runs:
         t = r.text
         if not t:
             continue
-        if r.underline:
-            t = f"[U]{t}[/U]"
-        elif r.bold:
-            t = f"[B]{t}[/B]"
-        parts.append(t)
+        tag = "U" if r.underline else ("B" if r.bold else "")
+        if grouped and grouped[-1][0] == tag:
+            grouped[-1][1] += t
+        else:
+            grouped.append([tag, t])
+
+    parts = []
+    for tag, t in grouped:
+        if tag:
+            parts.append(f"[{tag}]{t}[/{tag}]")
+        else:
+            parts.append(t)
     return "".join(parts).strip()
 
 
@@ -573,32 +602,53 @@ def parse_azota_docx(file_bytes: bytes) -> Dict[str, Any]:
     # Tìm dấu gạch chân/in đậm theo từng câu (phân tách theo section mcq vs tf)
     marked_mcq: Dict[Tuple[str, int], str] = {}
     marked_tf: Dict[Tuple[str, int], set] = {}
+    marked_tf_explicit: Dict[Tuple[str, int], Dict[str, bool]] = {}
     lines = raw_text.splitlines()
 
     current_q_num = None
     cur_sec = "mcq"
-    q_start_regex = re.compile(r'^(?:\[[UB]\])*\s*(?:(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*)?(\d+)[\.:\)\s\-]+', re.IGNORECASE)
-    section_tf_regex = re.compile(r'^(?:PH[ẦA]N\s*(?:II|2)\b|.*Đ[ÚU]NG\s*[/\-\s]\s*SAI\b)', re.IGNORECASE)
+    q_start_regex_plain = re.compile(r'^(?:(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*)?(\d+)[\.:\)\s\-]+', re.IGNORECASE)
+    section_tf_regex = re.compile(
+        r'^(?:PH[ẦA]N\s*(?:II|2)\b|(?:II|2)\.\s*(?:C[ÂA]U\s*)?(?:TR[ẮA]C\s*NGHI[ỆE]M\s*)?Đ[ÚU]NG\s*[/\-\s]\s*SAI\b|(?:C[ÂA]U\s*)?TR[ẮA]C\s*NGHI[ỆE]M\s*Đ[ÚU]NG\s*[/\-\s]\s*SAI\b|B[ÀA]I\s*T[ẬA]P\s*Đ[ÚU]NG\s*[/\-\s]\s*SAI\b)',
+        re.IGNORECASE,
+    )
     section_mcq_regex = re.compile(r'^PH[ẦA]N\s*(?:I|1)\b(?!I)', re.IGNORECASE)
 
     for line in lines:
         plain_line = re.sub(r'\[/?[UB]\]', '', line).strip()
-        if section_tf_regex.match(plain_line) and not re.match(r'^(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*\d+', plain_line, re.IGNORECASE):
+        is_opt = bool(re.match(r'^[A-Da-d]\s*[\.\:\)]', plain_line))
+
+        if (
+            not is_opt
+            and section_tf_regex.match(plain_line)
+            and not re.match(r'^(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*\d+', plain_line, re.IGNORECASE)
+        ):
             cur_sec = "true_false"
             current_q_num = None
             continue
-        if section_mcq_regex.match(plain_line) and not re.match(r'^(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*\d+', plain_line, re.IGNORECASE):
+        if (
+            not is_opt
+            and section_mcq_regex.match(plain_line)
+            and not re.match(r'^(?:C[ÂâaAuU]{1,3}|B[àaA]i)\s*\d+', plain_line, re.IGNORECASE)
+        ):
             cur_sec = "mcq"
             current_q_num = None
             continue
 
-        is_opt = bool(re.match(r'^[A-Da-d]\s*[\.\:\)]', plain_line))
-        qm = q_start_regex.match(line) if not is_opt else None
+        qm = q_start_regex_plain.match(plain_line) if not is_opt else None
         if qm and re.search(r'(?:C[ÂâaAuU]{1,3}|B[àaA]i)', plain_line, re.IGNORECASE):
             current_q_num = int(qm.group(1))
 
         if current_q_num and not re.search(r'Lời\s*giải|Giải\s*thích|Hướng\s*dẫn', plain_line, re.IGNORECASE):
-            # Nếu là mệnh đề chữ thường a) b) c) d) hoặc đang trong phần Đúng/Sai -> bắt gạch chân các ý Đúng
+            # Nếu là mệnh đề chữ thường a) b) c) d) hoặc đang trong phần Đúng/Sai -> bắt gạch chân Đúng/Sai hoặc gạch chân chữ cái ý
+            m_st = re.match(r'^([a-dA-D])\s*[\)\.\:]', plain_line)
+            if m_st and (cur_sec == "true_false" or m_st.group(1).islower()):
+                st_letter = m_st.group(1).lower()
+                if re.search(r'[\(\[]\s*\[[UB]\]\s*(?:Đúng|Dung|True|Đ)\s*\[/[UB]\]\s*/\s*(?:Sai|False|S)\s*[\)\]]', line, re.IGNORECASE):
+                    marked_tf_explicit.setdefault(("true_false", current_q_num), {})[st_letter] = True
+                elif re.search(r'[\(\[]\s*(?:Đúng|Dung|True|Đ)\s*/\s*\[[UB]\]\s*(?:Sai|False|S)\s*\[/[UB]\]\s*[\)\]]', line, re.IGNORECASE):
+                    marked_tf_explicit.setdefault(("true_false", current_q_num), {})[st_letter] = False
+
             tf_u = re.findall(r'\[U\]\s*([a-d])\s*[\)\.\:]?\s*\[/U\]', line)
             tf_u_full = re.findall(r'\[U\]\s*([a-d])\s*[\)\.\:]', line)
             for ch in (tf_u + tf_u_full):
@@ -630,8 +680,13 @@ def parse_azota_docx(file_bytes: bytes) -> Dict[str, Any]:
         q_id = q.get("original_id") or q.get("id")
         if q.get("type") == "true_false":
             if not q.get("_has_explicit_tf_ans"):
+                explicit_map = marked_tf_explicit.get(("true_false", q_id))
                 true_set = marked_tf.get(("true_false", q_id))
-                if true_set:
+                if explicit_map:
+                    for idx, st in enumerate(q.get("statements") or []):
+                        if idx < len(letters_tf) and letters_tf[idx] in explicit_map:
+                            st["answer"] = explicit_map[letters_tf[idx]]
+                elif true_set:
                     for idx, st in enumerate(q.get("statements") or []):
                         if idx < len(letters_tf):
                             st["answer"] = (letters_tf[idx] in true_set)

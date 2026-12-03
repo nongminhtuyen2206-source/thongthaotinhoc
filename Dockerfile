@@ -4,6 +4,7 @@ FROM python:3.12-slim
 # Thiết lập các biến môi trường chuẩn (Secrets được nạp qua Environment Variables trên Cloud)
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    TZ=Asia/Ho_Chi_Minh \
     PORT=7860
 
 WORKDIR /app

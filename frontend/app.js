@@ -398,6 +398,7 @@ async function restoreRouteFromHash() {
 document.addEventListener('DOMContentLoaded', async () => {
     initEditor();
     initEventListeners();
+    initMobileNavigation();
     initEditorPanel();
     initSettings();
     await initAuth();
@@ -888,6 +889,9 @@ function switchView(view) {
     } else {
         document.body.classList.remove('welcome-active');
         main.classList.remove('welcome-active');
+        if (typeof window.collapseEditorPanel === 'function') {
+            window.collapseEditorPanel();
+        }
         if (view === 'roadmap') {
             main.style.display = 'none';
             roadmap.classList.remove('hidden');
@@ -904,6 +908,9 @@ function switchView(view) {
                 loadTHPTContent();
             }
         }
+    }
+    if (typeof updateMobileBottomNavActive === 'function') {
+        updateMobileBottomNavActive(view === 'roadmap' ? 'roadmap' : 'home');
     }
 }
 
@@ -999,6 +1006,9 @@ function showWelcomeScreen() {
 
     const pLeft = document.getElementById('left-content');
     if (pLeft) pLeft.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof updateMobileBottomNavActive === 'function') {
+        updateMobileBottomNavActive('home');
+    }
 }
 window.showWelcomeScreen = showWelcomeScreen;
 
@@ -1058,6 +1068,7 @@ function renderSidebar() {
     const container = document.getElementById('sidebar-stages');
     const sidebarTitle = document.querySelector('.sidebar-header h2');
     const track = getActiveSidebarTrack();
+    document.body.dataset.track = track;
     const trackChanged = track !== lastSidebarTrack;
     lastSidebarTrack = track;
 
@@ -3535,6 +3546,7 @@ function initEditorPanel() {
         savedWidth = panelRight.offsetWidth;
         isCollapsed = true;
         panelRight.classList.add('collapsed');
+        document.body.classList.remove('mobile-editor-open');
         resizeHandle.style.display = 'none';
         expandBtn.classList.add('visible');
         toggleBtn.innerHTML = '▶ Mở Code';
@@ -3547,7 +3559,11 @@ function initEditorPanel() {
         }
         isCollapsed = false;
         panelRight.classList.remove('collapsed');
-        if (savedWidth) {
+        if (window.innerWidth <= 768) {
+            panelRight.style.flex = '';
+            panelRight.style.width = '';
+            document.body.classList.add('mobile-editor-open');
+        } else if (savedWidth) {
             panelRight.style.flex = 'none';
             panelRight.style.width = savedWidth + 'px';
         }
@@ -3555,7 +3571,7 @@ function initEditorPanel() {
         expandBtn.classList.remove('visible');
         toggleBtn.innerHTML = '◀ Ẩn Code';
         // Refresh CodeMirror
-        setTimeout(() => editor && editor.refresh(), 50);
+        setTimeout(() => editor && editor.refresh(), 60);
     }
 
     toggleBtn.addEventListener('click', () => {
@@ -3816,10 +3832,121 @@ async function initAuth() {
     document.getElementById('btn-submit-login')?.addEventListener('click', handleLogin);
 }
 
+function syncMobileModalBodyClass() {
+    const hasOpen = Boolean(document.querySelector('.modal-overlay:not(.hidden)'));
+    document.body.classList.toggle('modal-open-mobile', hasOpen);
+}
+window.syncMobileModalBodyClass = syncMobileModalBodyClass;
+
+function openMobileSidebar() {
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('mobile-sidebar-backdrop');
+    if (sb) sb.classList.add('mobile-open');
+    if (bd) bd.classList.remove('hidden');
+    if (typeof updateMobileBottomNavActive === 'function') {
+        updateMobileBottomNavActive('drawer');
+    }
+}
+window.openMobileSidebar = openMobileSidebar;
+
+function closeMobileSidebar() {
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('mobile-sidebar-backdrop');
+    if (sb) sb.classList.remove('mobile-open');
+    if (bd) bd.classList.add('hidden');
+}
+window.closeMobileSidebar = closeMobileSidebar;
+
+function toggleMobileSidebar() {
+    const sb = document.getElementById('sidebar');
+    if (sb && sb.classList.contains('mobile-open')) {
+        closeMobileSidebar();
+    } else {
+        openMobileSidebar();
+    }
+}
+window.toggleMobileSidebar = toggleMobileSidebar;
+
+function updateMobileBottomNavActive(tabKey) {
+    document.querySelectorAll('#mobile-bottom-nav .mob-nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mobNav === tabKey);
+    });
+}
+window.updateMobileBottomNavActive = updateMobileBottomNavActive;
+
+function initMobileNavigation() {
+    document.getElementById('mobile-sidebar-toggle')?.addEventListener('click', () => {
+        if (isTeacherPortalOpen() || isStudentPortalOpen()) {
+            document.getElementById('teacher-view')?.classList.add('hidden');
+            document.getElementById('student-view')?.classList.add('hidden');
+            switchView('learn');
+        }
+        toggleMobileSidebar();
+    });
+    document.getElementById('mobile-sidebar-close')?.addEventListener('click', closeMobileSidebar);
+    document.getElementById('mobile-sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
+
+    // Tự động đóng ngăn kéo lộ trình trên điện thoại khi chọn bài học / bài tập (capture=true vì link gọi stopPropagation)
+    document.getElementById('sidebar-stages')?.addEventListener('click', (e) => {
+        if (window.innerWidth <= 768 && e.target.closest('.problem-link, .sidebar-assign-btn, .sidebar-locked-notice')) {
+            closeMobileSidebar();
+        }
+    }, true);
+
+    document.getElementById('mob-nav-home')?.addEventListener('click', () => {
+        closeModals();
+        closeMobileSidebar();
+        document.getElementById('teacher-view')?.classList.add('hidden');
+        document.getElementById('student-view')?.classList.add('hidden');
+        document.getElementById('admin-view')?.classList.add('hidden');
+        if (isTeacherOnly(currentUser)) {
+            openTeacherPortal('overview');
+        } else {
+            showWelcomeScreen();
+        }
+    });
+
+    document.getElementById('mob-nav-drawer')?.addEventListener('click', () => {
+        closeModals();
+        document.getElementById('teacher-view')?.classList.add('hidden');
+        document.getElementById('student-view')?.classList.add('hidden');
+        document.getElementById('admin-view')?.classList.add('hidden');
+        if (currentView !== 'learn') switchView('learn');
+        toggleMobileSidebar();
+    });
+
+    document.getElementById('mob-nav-roadmap')?.addEventListener('click', () => {
+        closeModals();
+        closeMobileSidebar();
+        document.getElementById('teacher-view')?.classList.add('hidden');
+        document.getElementById('student-view')?.classList.add('hidden');
+        document.getElementById('admin-view')?.classList.add('hidden');
+        if (typeof window.exitLabWorkspace === 'function') window.exitLabWorkspace();
+        switchView('roadmap');
+    });
+
+    document.getElementById('mob-nav-classroom')?.addEventListener('click', () => {
+        closeMobileSidebar();
+        updateMobileBottomNavActive('classroom');
+        openClassroomModal();
+    });
+
+    document.getElementById('mob-nav-account')?.addEventListener('click', () => {
+        closeMobileSidebar();
+        updateMobileBottomNavActive('account');
+        if (currentUser) {
+            showProfileModal();
+        } else {
+            openModal('modal-login');
+        }
+    });
+}
+
 function openModal(id) {
     if (!id) return;
     const el = document.getElementById(id);
     if (el) el.classList.remove('hidden');
+    syncMobileModalBodyClass();
 }
 window.openModal = openModal;
 
@@ -3827,6 +3954,7 @@ function closeModal(id) {
     if (id) {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
+        syncMobileModalBodyClass();
     } else {
         closeModals();
     }
@@ -3838,6 +3966,7 @@ function closeModals() {
     if (typeof stopTeacherClassroomLivePoll === 'function') {
         stopTeacherClassroomLivePoll();
     }
+    syncMobileModalBodyClass();
 }
 window.closeModals = closeModals;
 
@@ -3851,6 +3980,7 @@ document.addEventListener('click', (e) => {
             if (e.target.id === 'modal-classroom' && typeof stopTeacherClassroomLivePoll === 'function') {
                 stopTeacherClassroomLivePoll();
             }
+            syncMobileModalBodyClass();
         }
     }
 });
@@ -3870,6 +4000,7 @@ document.addEventListener('keydown', (e) => {
                 }
             }
         });
+        syncMobileModalBodyClass();
     }
 });
 
@@ -4335,6 +4466,9 @@ async function renderSidebarClassroomFolder(body) {
         ]);
         const assignments = data.assignments || [];
         const classExams = examData.exams || [];
+        if (typeof window.stampExamClientTargets === 'function') {
+            window.stampExamClientTargets(classExams);
+        }
         if (assignments.length === 0 && classExams.length === 0) {
             body.innerHTML = `<div class="folder-placeholder">Lớp chưa có bài tập hoặc kì thi mới nào!</div>`;
             return;
@@ -4354,13 +4488,20 @@ async function renderSidebarClassroomFolder(body) {
                 btn.className = 'problem-link';
                 const statusClass = isDone ? (att.status === 'locked_cheat' ? 'attempted' : 'completed') : ((ex.exam_state === 'entry_open' || ex.exam_state === 'entry_locked') ? 'attempted' : '');
                 const statusTxt = isDone ? `${att.score_10}đ` : (ex.exam_state === 'entry_open' ? 'Mở cổng' : (ex.exam_state === 'entry_locked' ? (att ? 'Đang thi' : 'Khóa cổng') : (ex.exam_state === 'upcoming' ? 'Sắp mở' : 'Đã đóng')));
-                btn.innerHTML = `<span class="problem-status ${statusClass}"></span> <span>${escapeHtml(ex.title)}</span><span class="stage-progress">${statusTxt}</span>`;
+                const openMs = ex._openAtClientMs || (typeof ex.seconds_until_start === 'number' && ex.seconds_until_start > 0 ? (Date.now() + ex.seconds_until_start * 1000) : 0);
+                const statusHtml = (!isDone && ex.exam_state === 'upcoming' && openMs)
+                    ? `<span class="stage-progress exam-sidebar-cd" data-exam-open-compact="${openMs}">${statusTxt}</span>`
+                    : `<span class="stage-progress">${statusTxt}</span>`;
+                btn.innerHTML = `<span class="problem-status ${statusClass}"></span> <span>${escapeHtml(ex.title)}</span>${statusHtml}`;
                 btn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     if (typeof window.openClassExamModal === 'function') window.openClassExamModal(ex.id);
                 });
                 body.appendChild(btn);
             });
+            if (typeof window.syncExamCountdownTimers === 'function') {
+                window.syncExamCountdownTimers();
+            }
         }
         if (assignments.length > 0) {
             const asgLabel = document.createElement('div');
@@ -4849,6 +4990,9 @@ async function openTeacherPortal(initialTab = null) {
 
     const teacherView = document.getElementById('teacher-view');
     if (teacherView) teacherView.classList.remove('hidden');
+    if (typeof window.collapseEditorPanel === 'function') window.collapseEditorPanel();
+    closeMobileSidebar();
+    updateMobileBottomNavActive('classroom');
 
     // Cập nhật active trên header
     document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
@@ -8283,6 +8427,9 @@ async function fetchStudentPortalBundle() {
             apiGet('/api/classroom/student/assignments').catch(() => ({ assignments: [] })),
         ]);
         studentPortalState.exams = exRes.exams || [];
+        if (typeof window.stampExamClientTargets === 'function') {
+            window.stampExamClientTargets(studentPortalState.exams);
+        }
         studentPortalState.aiReviews = exRes.ai_reviews || [];
         studentPortalState.assignments = asgRes.assignments || [];
     } else {
@@ -8320,6 +8467,9 @@ async function openStudentPortal(initialTab = null) {
     document.getElementById('teacher-view')?.classList.add('hidden');
     document.getElementById('admin-view')?.classList.add('hidden');
     document.getElementById('student-view')?.classList.remove('hidden');
+    if (typeof window.collapseEditorPanel === 'function') window.collapseEditorPanel();
+    closeMobileSidebar();
+    updateMobileBottomNavActive('classroom');
 
     document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
     document.getElementById('btn-classroom')?.classList.add('active');
@@ -9223,12 +9373,15 @@ function renderStudentExamView(exam, assignmentId) {
         </div>
 
         <!-- Cột phải: Phiếu tô đáp án nhanh (Answer Palette) -->
-        <div class="quiz-exam-palette-column">
-            <h4 style="margin:0; font-size:1rem; color:var(--text-primary); display:flex; justify-content:space-between; align-items:center;">
-                <span>Phiếu Trả Lời</span>
+        <div class="quiz-exam-palette-column ${window.innerWidth <= 900 ? 'mob-collapsed' : ''}" id="quiz-exam-palette-col">
+            <h4 style="margin:0; font-size:1rem; color:var(--text-primary); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <button type="button" class="mobile-palette-toggle-btn" id="quiz-mob-palette-toggle" onclick="toggleStudentQuizPalette()">
+                    Phiếu Trả Lời <span id="quiz-mob-palette-arrow">${window.innerWidth <= 900 ? '▲' : '▼'}</span>
+                </button>
+                <span class="mob-palette-desktop-title">Phiếu Trả Lời</span>
                 <span style="font-size:0.8rem; color:#7dd3fc;" id="exam-answered-counter">0 / ${questions.length} câu</span>
             </h4>
-            <small style="color:var(--text-muted); margin-top:4px; display:block;">Bấm số câu để cuộn nhanh đến câu hỏi</small>
+            <small class="mob-palette-hint" style="color:var(--text-muted); margin-top:4px; display:block;">Bấm số câu để cuộn nhanh đến câu hỏi</small>
 
             <div class="quiz-palette-grid">
                 ${questions.map((q, idx) => `
@@ -9239,7 +9392,7 @@ function renderStudentExamView(exam, assignmentId) {
                 `).join('')}
             </div>
 
-            <div style="margin-top:auto; padding-top:20px;">
+            <div class="mob-palette-footer" style="margin-top:auto; padding-top:20px;">
                 <button type="button" class="btn-primary" style="width:100%; padding:12px; font-weight:700; font-size:1rem;" onclick="submitStudentQuizExam(false)">
                     Nộp Bài Thi
                 </button>
@@ -9306,6 +9459,14 @@ window.handleStudentPickTFStatement = function(qId, stmtIdx, boolVal) {
     if (counter) counter.textContent = `${countStudentQuizAnswered()} / ${totalQ} câu`;
 };
 
+window.toggleStudentQuizPalette = function() {
+    const col = document.getElementById('quiz-exam-palette-col');
+    if (!col) return;
+    const isCollapsed = col.classList.toggle('mob-collapsed');
+    const arr = document.getElementById('quiz-mob-palette-arrow');
+    if (arr) arr.textContent = isCollapsed ? '▲' : '▼';
+};
+
 window.scrollToExamQuestion = function(qId) {
     const el = document.getElementById(`student-q-${qId}`);
     if (el) {
@@ -9313,6 +9474,14 @@ window.scrollToExamQuestion = function(qId) {
         scrollWithinContainer(scroller, el, { block: 'center' });
         el.classList.add('highlight-pulse');
         setTimeout(() => el.classList.remove('highlight-pulse'), 1000);
+    }
+    if (window.innerWidth <= 900) {
+        const col = document.getElementById('quiz-exam-palette-col');
+        if (col && !col.classList.contains('mob-collapsed')) {
+            col.classList.add('mob-collapsed');
+            const arr = document.getElementById('quiz-mob-palette-arrow');
+            if (arr) arr.textContent = '▲';
+        }
     }
 };
 

@@ -14,7 +14,7 @@ import os
 import random
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
@@ -157,20 +157,56 @@ class MultiExamAiAnalyzeRequest(BaseModel):
 # TIME, ENTRY GATE & SHUFFLE HELPERS
 # ============================================================================
 
+VN_TZ = timezone(timedelta(hours=7))
+
+
+def _now_vn() -> datetime:
+    """Luôn trả về thời gian hiện tại theo múi giờ Việt Nam (UTC+7, naive) để đồng bộ với <input type='datetime-local'>."""
+    return datetime.now(VN_TZ).replace(tzinfo=None)
+
+
+def _format_countdown_vi(total_seconds: int) -> str:
+    rem = max(0, int(total_seconds))
+    days, r = divmod(rem, 86400)
+    hours, r = divmod(r, 3600)
+    mins, secs = divmod(r, 60)
+    parts = []
+    if days > 0:
+        parts.append(f"{days} ngày")
+    if hours > 0 or days > 0:
+        parts.append(f"{hours} giờ")
+    if mins > 0 or hours > 0 or days > 0:
+        parts.append(f"{mins} phút")
+    parts.append(f"{secs} giây")
+    return " ".join(parts)
+
+
 def _parse_local_dt(raw: Optional[str]) -> Optional[datetime]:
     if not raw:
         return None
     s = str(raw).strip()
     if not s:
         return None
-    s = re.sub(r"(\.\d+)?([+-]\d{2}:?\d{2}|Z)$", "", s)
+    # Nếu chuỗi mang múi giờ tường minh (Z hoặc +HH:MM / -HH:MM), đổi chuẩn về giờ Việt Nam (UTC+7)
+    if re.search(r"([+-]\d{2}:?\d{2}|Z)$", s, re.IGNORECASE):
+        try:
+            iso_s = re.sub(r"Z$", "+00:00", s, flags=re.IGNORECASE)
+            dt_aware = datetime.fromisoformat(iso_s)
+            if dt_aware.tzinfo is not None:
+                return dt_aware.astimezone(VN_TZ).replace(tzinfo=None)
+        except Exception:
+            pass
+    s = re.sub(r"(\.\d+)?([+-]\d{2}:?\d{2}|Z)$", "", s, flags=re.IGNORECASE)
     for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
         try:
             return datetime.strptime(s, fmt)
         except ValueError:
             continue
     try:
-        return datetime.fromisoformat(s)
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is not None:
+            return dt.astimezone(VN_TZ).replace(tzinfo=None)
+        return dt
     except Exception:
         return None
 
@@ -192,7 +228,7 @@ def _get_entry_close_dt(exam_row: dict) -> Optional[datetime]:
 
 
 def _compute_exam_state(exam_row: dict, now: Optional[datetime] = None) -> str:
-    now = now or datetime.now()
+    now = now or _now_vn()
     if int(exam_row.get("is_locked") or 0) == 1:
         return "locked"
     st = _parse_local_dt(exam_row.get("start_time"))
@@ -403,7 +439,7 @@ def _grade_attempt(questions: List[dict], variant_map: dict, disp_answers: Dict[
 
 def _auto_finalize_expired_attempts(conn, exam_row: dict):
     """Tự động thu bài và khóa mọi lượt thi đang làm dở nếu quá expires_at, quá end_time chung hoặc kì thi bị khóa."""
-    now = datetime.now()
+    now = _now_vn()
     exam_end = _parse_local_dt(exam_row.get("end_time"))
     exam_locked = int(exam_row.get("is_locked") or 0) == 1
     exam_over = exam_locked or (exam_end is not None and now >= exam_end)
@@ -493,9 +529,15 @@ def _fetch_teacher_exam_or_404(cursor, exam_id: int, teacher: dict) -> dict:
 
 
 def _serialize_exam_meta(ex: dict, now: Optional[datetime] = None) -> dict:
+    now = now or _now_vn()
     questions = _parse_questions_safe(ex.get("questions_json"))
     mcq_cnt, tf_cnt = count_question_types(questions)
+    st = _parse_local_dt(ex.get("start_time"))
+    et = _parse_local_dt(ex.get("end_time"))
     entry_close = _get_entry_close_dt(ex)
+    sec_until_start = max(0, int((st - now).total_seconds())) if (st and now < st) else 0
+    sec_until_entry_close = max(0, int((entry_close - now).total_seconds())) if (entry_close and now < entry_close) else 0
+    sec_until_end = max(0, int((et - now).total_seconds())) if (et and now < et) else 0
     return {
         "id": ex["id"],
         "class_id": ex["class_id"],
@@ -509,6 +551,10 @@ def _serialize_exam_meta(ex: dict, now: Optional[datetime] = None) -> dict:
         "start_time": ex["start_time"],
         "entry_close_time": _fmt_dt(entry_close) if entry_close else ex["end_time"],
         "end_time": ex["end_time"],
+        "server_now": _fmt_dt(now),
+        "seconds_until_start": sec_until_start,
+        "seconds_until_entry_close": sec_until_entry_close,
+        "seconds_until_end": sec_until_end,
         "shuffle_questions": int(ex.get("shuffle_questions") or 0) == 1,
         "shuffle_options": int(ex.get("shuffle_options") or 0) == 1,
         "anti_cheat_enabled": int(ex.get("anti_cheat_enabled") or 0) == 1,
@@ -685,7 +731,7 @@ async def list_teacher_exams(class_id: Optional[int] = None, teacher: dict = Dep
     cls = resolve_teacher_class(cursor, teacher["id"], class_id)
     if not cls:
         conn.close()
-        return {"exams": [], "server_now": _fmt_dt(datetime.now())}
+        return {"exams": [], "server_now": _fmt_dt(_now_vn())}
 
     cursor.execute("""
         SELECT * FROM class_exams
@@ -697,7 +743,7 @@ async def list_teacher_exams(class_id: Optional[int] = None, teacher: dict = Dep
     for ex in rows:
         _auto_finalize_expired_attempts(conn, ex)
 
-    now = datetime.now()
+    now = _now_vn()
     exams_out = []
     for ex in rows:
         cursor.execute("""
@@ -750,7 +796,7 @@ async def create_teacher_exam(
 
     dur = max(1, min(int(req.duration_minutes or 45), 300))
     late_mins = max(1, min(int(req.late_entry_minutes or 5), dur))
-    now = datetime.now()
+    now = _now_vn()
     start_dt = _parse_local_dt(req.start_time) or now
     end_dt = _parse_local_dt(req.end_time) or (start_dt + timedelta(minutes=dur))
     if end_dt <= start_dt:
@@ -911,7 +957,7 @@ async def allow_student_late_entry(
         raise HTTPException(status_code=404, detail="Không tìm thấy học sinh.")
 
     extra = max(0, min(int(req.extra_minutes or 0), 120))
-    now_str = _fmt_dt(datetime.now())
+    now_str = _fmt_dt(_now_vn())
     cursor.execute("SELECT id FROM exam_late_permissions WHERE exam_id = ? AND student_id = ?", (exam_id, student_id))
     existing = cursor.fetchone()
     if existing:
@@ -944,7 +990,7 @@ async def deny_student_late_entry(
         UPDATE exam_late_permissions
         SET status = 'denied', decided_at = ?
         WHERE exam_id = ? AND student_id = ?
-    """, (_fmt_dt(datetime.now()), exam_id, student_id))
+    """, (_fmt_dt(_now_vn()), exam_id, student_id))
     conn.commit()
     conn.close()
     return {"message": "Đã từ chối yêu cầu vào thi muộn."}
@@ -974,7 +1020,7 @@ async def force_lock_student_attempt(
         conn.close()
         return {"message": "Bài thi của học sinh này đã kết thúc trước đó."}
 
-    now = datetime.now()
+    now = _now_vn()
     questions = _parse_questions_safe(ex.get("questions_json"))
     vmap = _parse_json_dict(att.get("variant_map_json"))
     draft = _parse_json_dict(att.get("draft_answers_json"))
@@ -1016,7 +1062,7 @@ def _collect_single_exam_report(conn, ex: dict) -> dict:
     _auto_finalize_expired_attempts(conn, ex)
     cursor = conn.cursor()
     questions = _parse_questions_safe(ex.get("questions_json"))
-    now = datetime.now()
+    now = _now_vn()
 
     cursor.execute("""
         SELECT u.id AS student_id, u.full_name, u.email
@@ -1220,7 +1266,7 @@ async def reset_student_exam_attempt(
     cursor.execute("SELECT id, full_name FROM users WHERE id = ?", (student_id,))
     stu = cursor.fetchone()
     if stu:
-        now_str = _fmt_dt(datetime.now())
+        now_str = _fmt_dt(_now_vn())
         cursor.execute("SELECT id FROM exam_late_permissions WHERE exam_id = ? AND student_id = ?", (exam_id, student_id))
         if cursor.fetchone():
             cursor.execute(
@@ -1788,7 +1834,7 @@ async def list_student_exams(student: dict = Depends(get_current_user)):
     mem = cursor.fetchone()
     if not mem:
         conn.close()
-        return {"exams": [], "ai_reviews": [], "server_now": _fmt_dt(datetime.now())}
+        return {"exams": [], "ai_reviews": [], "server_now": _fmt_dt(_now_vn())}
 
     class_id = mem["class_id"]
     cursor.execute("""
@@ -1804,7 +1850,7 @@ async def list_student_exams(student: dict = Depends(get_current_user)):
     for ex in exams:
         _auto_finalize_expired_attempts(conn, ex)
 
-    now = datetime.now()
+    now = _now_vn()
     out = []
     for ex in exams:
         cursor.execute(
@@ -1865,12 +1911,14 @@ async def request_student_late_entry(
     cursor = conn.cursor()
     ex = _verify_student_in_exam_class(cursor, exam_id, student["id"])
 
-    ex_state = _compute_exam_state(ex)
+    now = _now_vn()
+    ex_state = _compute_exam_state(ex, now)
     if ex_state in ("ended", "locked"):
         conn.close()
         raise HTTPException(status_code=400, detail="Kì thi đã kết thúc hoặc bị khóa, không thể xin vào muộn.")
 
     reason = (req.reason or "").strip() or "Em vào muộn, xin phép Thầy/Cô cho em vào phòng thi."
+    now_str = _fmt_dt(now)
     cursor.execute("SELECT id, status FROM exam_late_permissions WHERE exam_id = ? AND student_id = ?", (exam_id, student["id"]))
     existing = cursor.fetchone()
     if existing:
@@ -1879,14 +1927,14 @@ async def request_student_late_entry(
             return {"status": "approved", "message": "Giáo viên đã cho phép em vào thi rồi! Hãy bấm Vào Phòng Thi ngay."}
         cursor.execute("""
             UPDATE exam_late_permissions
-            SET status = 'pending', reason = ?, requested_at = CURRENT_TIMESTAMP
+            SET status = 'pending', reason = ?, requested_at = ?
             WHERE exam_id = ? AND student_id = ?
-        """, (reason[:300], exam_id, student["id"]))
+        """, (reason[:300], now_str, exam_id, student["id"]))
     else:
         cursor.execute("""
-            INSERT INTO exam_late_permissions (exam_id, student_id, student_name, status, reason)
-            VALUES (?, ?, ?, 'pending', ?)
-        """, (exam_id, student["id"], student["full_name"], reason[:300]))
+            INSERT INTO exam_late_permissions (exam_id, student_id, student_name, status, reason, requested_at)
+            VALUES (?, ?, ?, 'pending', ?, ?)
+        """, (exam_id, student["id"], student["full_name"], reason[:300], now_str))
     conn.commit()
     conn.close()
     return {"status": "pending", "message": "Đã gửi yêu cầu xin vào thi muộn tới Giáo viên!"}
@@ -1899,7 +1947,7 @@ async def start_student_exam(exam_id: int, student: dict = Depends(get_current_u
     ex = _verify_student_in_exam_class(cursor, exam_id, student["id"])
     _auto_finalize_expired_attempts(conn, ex)
 
-    now = datetime.now()
+    now = _now_vn()
     questions = _parse_questions_safe(ex.get("questions_json"))
 
     cursor.execute(
@@ -1973,10 +2021,14 @@ async def start_student_exam(exam_id: int, student: dict = Depends(get_current_u
 
     ex_state = _compute_exam_state(ex, now)
     if ex_state == "upcoming":
+        st_dt = _parse_local_dt(ex.get("start_time"))
+        rem_sec = max(1, int((st_dt - now).total_seconds())) if st_dt else 0
+        start_txt = st_dt.strftime("%H:%M ngày %d/%m/%Y") if st_dt else ex["start_time"]
+        rem_txt = f" (còn {_format_countdown_vi(rem_sec)})" if rem_sec > 0 else ""
         conn.close()
         raise HTTPException(
             status_code=403,
-            detail=f"Chưa tới giờ mở đề! Kì thi sẽ bắt đầu lúc {ex['start_time']}.",
+            detail=f"Chưa tới giờ mở đề! Kì thi sẽ bắt đầu lúc {start_txt}{rem_txt}.",
         )
     if ex_state in ("ended", "locked"):
         conn.close()
@@ -2102,7 +2154,7 @@ async def heartbeat_student_exam(
             "message": "Phát hiện tài khoản vừa mở phòng thi ở tab hoặc thiết bị khác. Phiên làm bài này bị vô hiệu hóa!",
         }
 
-    now = datetime.now()
+    now = _now_vn()
     last_hb = _parse_local_dt(att.get("last_heartbeat_at"))
     new_viol_cnt = int(att.get("violation_count") or 0)
     if last_hb and (now - last_hb).total_seconds() > 25:
@@ -2174,7 +2226,7 @@ async def save_student_exam_draft(
 
     cursor.execute(
         "UPDATE exam_attempts SET draft_answers_json = ?, time_spent_seconds = ?, last_heartbeat_at = ? WHERE id = ?",
-        (json.dumps(req.answers or {}), int(req.time_spent_seconds or 0), _fmt_dt(datetime.now()), att["id"]),
+        (json.dumps(req.answers or {}), int(req.time_spent_seconds or 0), _fmt_dt(_now_vn()), att["id"]),
     )
     conn.commit()
     conn.close()
@@ -2227,7 +2279,7 @@ async def report_student_exam_violation(
     new_away = int(att.get("away_seconds_total") or 0) + max(0, int(req.away_seconds or 0))
     cursor.execute(
         "UPDATE exam_attempts SET violation_count = ?, away_seconds_total = ?, last_heartbeat_at = ? WHERE id = ?",
-        (new_count, new_away, _fmt_dt(datetime.now()), att["id"]),
+        (new_count, new_away, _fmt_dt(_now_vn()), att["id"]),
     )
 
     anti_on = int(ex.get("anti_cheat_enabled") or 0) == 1
@@ -2235,7 +2287,7 @@ async def report_student_exam_violation(
     should_lock = anti_on and max_v > 0 and new_count >= max_v
 
     if should_lock:
-        now = datetime.now()
+        now = _now_vn()
         questions = _parse_questions_safe(ex.get("questions_json"))
         vmap = _parse_json_dict(att.get("variant_map_json"))
         draft = req.answers if req.answers is not None else _parse_json_dict(att.get("draft_answers_json"))
@@ -2306,7 +2358,7 @@ async def submit_student_exam(
             "already_submitted": True,
         }
 
-    now = datetime.now()
+    now = _now_vn()
     exp_dt = _parse_local_dt(att.get("expires_at"))
     end_dt = _parse_local_dt(ex.get("end_time"))
     exam_locked = int(ex.get("is_locked") or 0) == 1
@@ -2382,7 +2434,7 @@ async def get_student_exam_result(exam_id: int, student: dict = Depends(get_curr
     ]
     conn.close()
 
-    now = datetime.now()
+    now = _now_vn()
     end_dt = _parse_local_dt(ex.get("end_time"))
     can_show_detail = int(ex.get("show_result_after_submit") or 0) == 1 or (end_dt is not None and now >= end_dt)
 
